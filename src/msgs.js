@@ -75,7 +75,7 @@ function drawPromo(body, contacts, s, preset = AD.msgPreset) {
   const rp = recipientPicker(contacts, { preselect: c => c.optin, badge: c => c.optin ? `<span class="pay pago">autorizou</span>` : `<span class="pay estornado" title="Não marcou que quer receber promoções">sem autorização</span>` });
   $("#mg-rp", body).appendChild(rp);
   const text = () => $("#mg-text", body).value.trim();
-  const build = c => fillMsg(s.wa_promo_text || "{mensagem}", { nome: firstName(c.name), loja: s.store_name || "Bruno Salgados", mensagem: text(), link: appLink() });
+  const build = c => fillMsg(s.wa_promo_text || "{mensagem}", { nome: firstName(c.name), loja: s.store_name || "Quiosque da Tata", mensagem: text(), link: appLink() });
   const prev = () => { $("#mg-prev", body).innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ""}<span>${esc(build({ name: "Maria" })).replace(/\n/g, "<br>")}</span>`;
     const n = rp.selected().length, sem = rp.selected().filter(c => !c.optin).length;
     $("#mg-sum", body).innerHTML = `${n} contato${n === 1 ? "" : "s"}${sem ? ` · <span style="color:var(--warn)">${sem} sem autorização</span>` : ""}`; };
@@ -98,7 +98,7 @@ function drawPromo(body, contacts, s, preset = AD.msgPreset) {
 
 function drawDebts(body, contacts, s) {
   const debtors = contacts.filter(c => c.balance > 0.009).sort((a, b) => b.balance - a.balance);
-  const build = c => fillMsg(s.wa_debt_text, { nome: firstName(c.name), loja: s.store_name || "Bruno Salgados", valor: money(c.balance), pix: s.pix_key || "(chave Pix)", link: appLink() });
+  const build = c => fillMsg(s.wa_debt_text, { nome: firstName(c.name), loja: s.store_name || "Quiosque da Tata", valor: money(c.balance), pix: s.pix_key || "(chave Pix)", link: appLink() });
   body.innerHTML = `<div class="mg-grid"><div class="card"><div class="card-h"><h3>${ICON.receipt}Cobrança</h3><span class="pay pendente num">${money(sumBy(debtors, c => c.balance))} em aberto</span></div>
       <p class="muted" style="font-size:.9rem">Só aparecem os clientes com fiado em aberto. Cada um recebe a mensagem com o próprio saldo.</p>
       <div class="field"><label>Prévia</label><div class="wa-bubble" id="db-prev"></div></div>

@@ -5,9 +5,9 @@ const photosSrc = r("photos.js");
 const PH = JSON.parse(photosSrc.slice(photosSrc.indexOf("{"), photosSrc.lastIndexOf("}") + 1));
 const js = ["photos.js", "data.js", "ui.js", "client.js", "admin.js", "live.js", "msgs.js", "main.js"].map(r).join("\n");
 
-const headBits = `<title>Bruno Salgados</title>
+const headBits = `<title>Quiosque da Tata</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Peça salgados fresquinhos da Bruno Salgados para entrega ou retirada.">
+<meta name="description" content="Peça salgados fresquinhos do Quiosque da Tata para entrega ou retirada.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>${css}</style>`;
@@ -31,17 +31,17 @@ const page = (app, title) => `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#100D0B">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bruno Salgados">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Quiosque da Tata">
 <link rel="manifest" href="${app === "admin" ? "/admin.webmanifest" : "/manifest.webmanifest"}"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="icon" href="/icon-192.png">
-<meta property="og:title" content="Bruno Salgados"><meta property="og:description" content="Peça salgados fresquinhos para entrega ou retirada.">
+<meta property="og:title" content="Quiosque da Tata"><meta property="og:description" content="Peça salgados fresquinhos para entrega ou retirada.">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
-${headBits.replace("<title>Bruno Salgados</title>", () => `<title>${title}</title>`)}
+${headBits.replace("<title>Quiosque da Tata</title>", () => `<title>${title}</title>`)}
 <script>window.BS_APP = ${JSON.stringify(app)};</script>
 </head><body>
 ${app ? siteBody(app) : bodyBits}
 </body></html>`;
-fs.writeFileSync(__dirname + "/public/index.html", page("client", "Bruno Salgados"));
-fs.writeFileSync(__dirname + "/public/admin.html", page("admin", "Bruno Salgados · Painel"));
+fs.writeFileSync(__dirname + "/public/index.html", page("client", "Quiosque da Tata"));
+fs.writeFileSync(__dirname + "/public/admin.html", page("admin", "Quiosque da Tata · Painel"));
 for (const f of ["index.html", "admin.html"]) console.log(f, (fs.statSync(__dirname + "/public/" + f).size / 1024).toFixed(0) + " KB");
 // mesmas proteções do vercel.json para Cloudflare Pages e Netlify (arquivo _headers)
 const vc = JSON.parse(fs.readFileSync(__dirname + "/vercel.json", "utf8"));

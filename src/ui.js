@@ -40,7 +40,7 @@ function toast(msg, bad) {
 }
 function openSheet(html, { onClose, cls = "" } = {}) {
   const ov = h(`<div class="overlay"><div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div></div>`);
-  const close = () => { ov.remove(); document.removeEventListener("keydown", key); onClose?.(); };
+  const close = () => { if (!ov.isConnected) return; ov.remove(); document.removeEventListener("keydown", key); onClose?.(); bus.emit("sheet-closed"); };
   const key = e => { if (e.key === "Escape") close(); };
   ov.addEventListener("click", e => { if (e.target === ov) close(); });
   document.addEventListener("keydown", key);

@@ -16,7 +16,7 @@ function setQty(id, q) {
 }
 
 async function startClient() {
-  document.title = "Bruno Salgados";
+  document.title = CL.s?.store_name || "Quiosque da Tata";
   const root = $("#app");
   root.innerHTML = `<div class="c-wrap" id="c-wrap"><div class="empty">Carregando o cardápio…</div></div><div class="cartbar" id="cartbar" hidden></div>`;
   await loadClientData();

@@ -49,6 +49,7 @@ const ERR = {
   SEM_CONEXAO: "Sem conexão com o servidor da loja.",
   WHATSAPP_NAO_CONFIGURADO: "O envio automático ainda não foi ligado. Configure a API oficial do WhatsApp em Configurações › WhatsApp.",
   MODELO_OBRIGATORIO: "Informe o nome do modelo de mensagem aprovado pela Meta em Configurações › WhatsApp.",
+  USE_FECHAR_CONTA: "Você marcou tudo o que tem na mesa. Use “Pagar e concluir” para fechar a conta inteira.",
   PAGAMENTO_NAO_FECHA: "A soma dos pagamentos não bate com o total da venda."
 };
 function errMsg(e) {
@@ -150,6 +151,7 @@ function makeSupabaseApi(sb) {
     updateOrder: (id, patch) => q(sb.from("orders").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id)),
     setOrderItems: (id, items) => rpc("set_order_items", { p_order: id, p_items: items }),
     payOrderSplit: (id, pays, cid) => rpc("pay_order_split", { p_order: id, p_payments: pays, p_customer: cid || null }),
+    payOrderPart: (id, items, pays, cid) => rpc("pay_order_part", { p_order: id, p_items: items, p_payments: pays, p_customer: cid || null }),
     async changeEmail(email) { const { error } = await sb.auth.updateUser({ email }); if (error) throw error; },
     async changePassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; },
     payOrder: (id, method, customerId) => rpc("pay_order", { p_order: id, p_method: method, p_customer: customerId || null }),
@@ -210,10 +212,10 @@ function makeDemoApi() {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const now = Date.now();
   const S = {
-    settings: { id: 1, store_name: "Bruno Salgados", tagline: "Salgados fresquinhos, feitos na hora", whatsapp: "", address: "Rua Edna Antônio Bacete, 1508",
+    settings: { id: 1, store_name: "Quiosque da Tata", tagline: "Salgados fresquinhos, feitos na hora", whatsapp: "", address: "Rua Edna Antônio Bacete, 1508",
       lat: -23.0, lng: -47.0, is_open: true, pause_message: "Estamos fechados no momento. Volte logo!", opening_hours: "Seg a Sáb · 9h às 20h",
       delivery_enabled: true, pickup_enabled: true, delivery_base_fee: 7.8, delivery_included_km: 3, delivery_per_km: 1.5, table_count: 6, delivery_max_km: 10,
-      delivery_min_order: 0, free_delivery_over: null, prep_minutes: 30, pix_key: "brunosalgados@exemplo.com", pix_name: "Bruno Salgados",
+      delivery_min_order: 0, free_delivery_over: null, prep_minutes: 30, pix_key: "quiosquedatata@exemplo.com", pix_name: "Quiosque da Tata",
       accept_cash: true, accept_card_on_delivery: true, accept_pix: true, payment_provider: "none", mp_public_key: "", mp_enabled: false,
       wa_mode: "manual", wa_phone_id: "", wa_promo_template: "", wa_debt_template: "", wa_story_ask: true,
       wa_promo_text: "Oi {nome}! Novidade na {loja}: {mensagem}\nPeça pelo app: {link}", wa_debt_text: "Oi {nome}, tudo bem? Aqui é da {loja}. Seu saldo em aberto é de {valor}. Pode pagar no Pix {pix} ou na loja. Obrigado!",
@@ -410,6 +412,32 @@ function makeDemoApi() {
       o.order_items = items.map(it => { const p = S.products.find(x => x.id === it.product_id); if (p.track_stock) p.stock -= it.qty; return { id: uid(), product_id: p.id, name: p.name, unit_price: p.price, unit_cost: p.cost, qty: it.qty, total: p.price * it.qty }; });
       o.subtotal = o.order_items.reduce((a, b) => a + b.total, 0); o.total = Math.max(0, o.subtotal + Number(o.delivery_fee || 0) - Math.min(Number(o.discount || 0), o.subtotal)); tick("orders"); tick("products"); return { total: o.total }; },
     async payOrderSplit(id, pays, cid) { paySplit(S.orders.find(x => x.id === id), pays, cid); tick("orders"); },
+    async payOrderPart(id, items, pays, cid) {
+      const o = S.orders.find(x => x.id === id); if (!o) fail("PEDIDO_NAO_ENCONTRADO");
+      if (o.status === "cancelado") fail("PEDIDO_CANCELADO"); if (o.payment_status !== "pendente") fail("PEDIDO_JA_PAGO");
+      if (!items?.length) fail("CARRINHO_VAZIO");
+      const selQ = {}; items.forEach(it => selQ[it.product_id] = (selQ[it.product_id] || 0) + Number(it.qty || 0));
+      const fullQ = {}; o.order_items.forEach(i => fullQ[i.product_id] = (fullQ[i.product_id] || 0) + i.qty);
+      if (Object.keys(fullQ).every(k => selQ[k] >= fullQ[k])) fail("USE_FECHAR_CONTA");
+      const backup = clone(o.order_items), moved = []; let n, sub, t;
+      try {
+      for (const it of items) { let q = it.qty; const have = o.order_items.filter(i => i.product_id === it.product_id);
+        if (!q || q <= 0 || have.reduce((a, i) => a + i.qty, 0) < q) fail("QUANTIDADE_INVALIDA");
+        for (const oi of have.sort((a, b) => a.qty - b.qty)) { if (!q) break; const t = Math.min(q, oi.qty);
+          moved.push({ id: uid(), product_id: oi.product_id, name: oi.name, unit_price: oi.unit_price, unit_cost: oi.unit_cost, qty: t, total: n2(oi.unit_price * t) });
+          oi.qty -= t; oi.total = n2(oi.unit_price * oi.qty); q -= t; } }
+      sub = n2(moved.reduce((a, i) => a + i.total, 0)); t = new Date().toISOString();
+      n = { id: uid(), code: S.code++, channel: "balcao", customer_id: o.customer_id, customer_name: o.customer_name + " · parte", customer_phone: o.customer_phone,
+        fulfillment: "balcao", subtotal: sub, delivery_fee: 0, discount: 0, total: sub, payment_method: pays[0]?.method || "dinheiro", payment_status: "pendente", status: "entregue",
+        table_no: o.table_no, parent_id: o.id, created_at: t, updated_at: t, order_items: moved };
+      paySplit(n, pays, cid); S.orders.unshift(n);
+      } catch (e) { o.order_items = backup; throw e; }
+      o.order_items = o.order_items.filter(i => i.qty > 0);
+      const restSub = n2(o.order_items.reduce((a, i) => a + i.total, 0)); o.subtotal = restSub; o.total = n2(Math.max(0, restSub + Number(o.delivery_fee || 0) - Math.min(Number(o.discount || 0), restSub)));
+      o.paid_parts = (o.paid_parts || []).concat([{ order_id: n.id, code: n.code, total: sub, at: t, payments: pays, items }]); o.updated_at = t;
+      tick("orders"); tick("cash");
+      return { id: n.id, code: n.code, total: sub, rest: o.total };
+    },
     async changeEmail(email) { S.user.email = email; },
     async changePassword() {},
     async setOptin(id, phone, v) { const o = S.orders.find(x => x.id === id); if (o) o.marketing_optin = v; },
@@ -450,7 +478,7 @@ function makeDemoApi() {
     async cashSessions({ from } = {}) { return clone(S.sessions.filter(s => !from || new Date(s.opened_at) >= from).sort((a, b) => b.opened_at.localeCompare(a.opened_at))
       .map(s => ({ ...s, cash_movements: S.movements.filter(m => m.session_id === s.id) }))); },
     async getUser() { return S.user; },
-    async signIn(email) { S.user = { email: email || "dono@brunosalgados.demo" }; },
+    async signIn(email) { S.user = { email: email || "dono@quiosquedatata.demo" }; },
     async signUp(email) { S.user = { email }; return true; },
     async signOut() { S.user = null; },
     async claimAdmin() { return true; },

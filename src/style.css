@@ -927,3 +927,21 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-nume
 .qty-cats{display:flex;gap:6px;flex-wrap:wrap}.qty-cats .chip b{margin-left:4px}
 .qty-det summary{cursor:pointer;font-weight:700;padding:6px 0;color:var(--fg)}.qty-det .calc-row{padding:5px 0}
 #cx-qty:empty{display:none}
+
+/* PC mais simples (Windows antigo, pouca memória): tira os efeitos que mais pesam */
+.lite .a-top{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
+.lite .overlay{animation:none}
+.lite .sheet{animation:none}
+/* pagar só uma parte da mesa */
+.part-list{display:flex;flex-direction:column;gap:8px}
+.part-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.part-row .grow{display:flex;flex-direction:column;min-width:0;flex:1}
+.part-row.on{border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:var(--accent-soft)}
+.part-row .qty{display:inline-flex;align-items:center;gap:4px}
+.part-row .qty button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--fg);font-size:1.2rem;cursor:pointer}
+.part-row .qty button:disabled{opacity:.35;cursor:not-allowed}
+.part-row .qty b{min-width:26px;text-align:center;font-size:1.1rem}
+.part-btn{border:1px dashed var(--line-2)}
+.parts-done{gap:4px;font-size:.9rem}
+.aw-paid{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--good);font-weight:600}
+.aw-paid .svg-i{width:16px;height:16px}

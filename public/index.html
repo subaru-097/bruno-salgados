@@ -2,13 +2,13 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#100D0B">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bruno Salgados">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Quiosque da Tata">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="icon" href="/icon-192.png">
-<meta property="og:title" content="Bruno Salgados"><meta property="og:description" content="Peça salgados fresquinhos para entrega ou retirada.">
+<meta property="og:title" content="Quiosque da Tata"><meta property="og:description" content="Peça salgados fresquinhos para entrega ou retirada.">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>Bruno Salgados</title>
+<title>Quiosque da Tata</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Peça salgados fresquinhos da Bruno Salgados para entrega ou retirada.">
+<meta name="description" content="Peça salgados fresquinhos do Quiosque da Tata para entrega ou retirada.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>/* Layout: vitrine escura premium; hero assimétrico com foto + dois cards laterais; grade de cards horizontais.
@@ -940,6 +940,24 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-nume
 .qty-cats{display:flex;gap:6px;flex-wrap:wrap}.qty-cats .chip b{margin-left:4px}
 .qty-det summary{cursor:pointer;font-weight:700;padding:6px 0;color:var(--fg)}.qty-det .calc-row{padding:5px 0}
 #cx-qty:empty{display:none}
+
+/* PC mais simples (Windows antigo, pouca memória): tira os efeitos que mais pesam */
+.lite .a-top{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
+.lite .overlay{animation:none}
+.lite .sheet{animation:none}
+/* pagar só uma parte da mesa */
+.part-list{display:flex;flex-direction:column;gap:8px}
+.part-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.part-row .grow{display:flex;flex-direction:column;min-width:0;flex:1}
+.part-row.on{border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:var(--accent-soft)}
+.part-row .qty{display:inline-flex;align-items:center;gap:4px}
+.part-row .qty button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--fg);font-size:1.2rem;cursor:pointer}
+.part-row .qty button:disabled{opacity:.35;cursor:not-allowed}
+.part-row .qty b{min-width:26px;text-align:center;font-size:1.1rem}
+.part-btn{border:1px dashed var(--line-2)}
+.parts-done{gap:4px;font-size:.9rem}
+.aw-paid{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--good);font-weight:600}
+.aw-paid .svg-i{width:16px;height:16px}
 </style>
 <script>window.BS_APP = "client";</script>
 </head><body>
@@ -1001,6 +1019,7 @@ const ERR = {
   SEM_CONEXAO: "Sem conexão com o servidor da loja.",
   WHATSAPP_NAO_CONFIGURADO: "O envio automático ainda não foi ligado. Configure a API oficial do WhatsApp em Configurações › WhatsApp.",
   MODELO_OBRIGATORIO: "Informe o nome do modelo de mensagem aprovado pela Meta em Configurações › WhatsApp.",
+  USE_FECHAR_CONTA: "Você marcou tudo o que tem na mesa. Use “Pagar e concluir” para fechar a conta inteira.",
   PAGAMENTO_NAO_FECHA: "A soma dos pagamentos não bate com o total da venda."
 };
 function errMsg(e) {
@@ -1102,6 +1121,7 @@ function makeSupabaseApi(sb) {
     updateOrder: (id, patch) => q(sb.from("orders").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id)),
     setOrderItems: (id, items) => rpc("set_order_items", { p_order: id, p_items: items }),
     payOrderSplit: (id, pays, cid) => rpc("pay_order_split", { p_order: id, p_payments: pays, p_customer: cid || null }),
+    payOrderPart: (id, items, pays, cid) => rpc("pay_order_part", { p_order: id, p_items: items, p_payments: pays, p_customer: cid || null }),
     async changeEmail(email) { const { error } = await sb.auth.updateUser({ email }); if (error) throw error; },
     async changePassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; },
     payOrder: (id, method, customerId) => rpc("pay_order", { p_order: id, p_method: method, p_customer: customerId || null }),
@@ -1162,10 +1182,10 @@ function makeDemoApi() {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const now = Date.now();
   const S = {
-    settings: { id: 1, store_name: "Bruno Salgados", tagline: "Salgados fresquinhos, feitos na hora", whatsapp: "", address: "Rua Edna Antônio Bacete, 1508",
+    settings: { id: 1, store_name: "Quiosque da Tata", tagline: "Salgados fresquinhos, feitos na hora", whatsapp: "", address: "Rua Edna Antônio Bacete, 1508",
       lat: -23.0, lng: -47.0, is_open: true, pause_message: "Estamos fechados no momento. Volte logo!", opening_hours: "Seg a Sáb · 9h às 20h",
       delivery_enabled: true, pickup_enabled: true, delivery_base_fee: 7.8, delivery_included_km: 3, delivery_per_km: 1.5, table_count: 6, delivery_max_km: 10,
-      delivery_min_order: 0, free_delivery_over: null, prep_minutes: 30, pix_key: "brunosalgados@exemplo.com", pix_name: "Bruno Salgados",
+      delivery_min_order: 0, free_delivery_over: null, prep_minutes: 30, pix_key: "quiosquedatata@exemplo.com", pix_name: "Quiosque da Tata",
       accept_cash: true, accept_card_on_delivery: true, accept_pix: true, payment_provider: "none", mp_public_key: "", mp_enabled: false,
       wa_mode: "manual", wa_phone_id: "", wa_promo_template: "", wa_debt_template: "", wa_story_ask: true,
       wa_promo_text: "Oi {nome}! Novidade na {loja}: {mensagem}\nPeça pelo app: {link}", wa_debt_text: "Oi {nome}, tudo bem? Aqui é da {loja}. Seu saldo em aberto é de {valor}. Pode pagar no Pix {pix} ou na loja. Obrigado!",
@@ -1362,6 +1382,32 @@ function makeDemoApi() {
       o.order_items = items.map(it => { const p = S.products.find(x => x.id === it.product_id); if (p.track_stock) p.stock -= it.qty; return { id: uid(), product_id: p.id, name: p.name, unit_price: p.price, unit_cost: p.cost, qty: it.qty, total: p.price * it.qty }; });
       o.subtotal = o.order_items.reduce((a, b) => a + b.total, 0); o.total = Math.max(0, o.subtotal + Number(o.delivery_fee || 0) - Math.min(Number(o.discount || 0), o.subtotal)); tick("orders"); tick("products"); return { total: o.total }; },
     async payOrderSplit(id, pays, cid) { paySplit(S.orders.find(x => x.id === id), pays, cid); tick("orders"); },
+    async payOrderPart(id, items, pays, cid) {
+      const o = S.orders.find(x => x.id === id); if (!o) fail("PEDIDO_NAO_ENCONTRADO");
+      if (o.status === "cancelado") fail("PEDIDO_CANCELADO"); if (o.payment_status !== "pendente") fail("PEDIDO_JA_PAGO");
+      if (!items?.length) fail("CARRINHO_VAZIO");
+      const selQ = {}; items.forEach(it => selQ[it.product_id] = (selQ[it.product_id] || 0) + Number(it.qty || 0));
+      const fullQ = {}; o.order_items.forEach(i => fullQ[i.product_id] = (fullQ[i.product_id] || 0) + i.qty);
+      if (Object.keys(fullQ).every(k => selQ[k] >= fullQ[k])) fail("USE_FECHAR_CONTA");
+      const backup = clone(o.order_items), moved = []; let n, sub, t;
+      try {
+      for (const it of items) { let q = it.qty; const have = o.order_items.filter(i => i.product_id === it.product_id);
+        if (!q || q <= 0 || have.reduce((a, i) => a + i.qty, 0) < q) fail("QUANTIDADE_INVALIDA");
+        for (const oi of have.sort((a, b) => a.qty - b.qty)) { if (!q) break; const t = Math.min(q, oi.qty);
+          moved.push({ id: uid(), product_id: oi.product_id, name: oi.name, unit_price: oi.unit_price, unit_cost: oi.unit_cost, qty: t, total: n2(oi.unit_price * t) });
+          oi.qty -= t; oi.total = n2(oi.unit_price * oi.qty); q -= t; } }
+      sub = n2(moved.reduce((a, i) => a + i.total, 0)); t = new Date().toISOString();
+      n = { id: uid(), code: S.code++, channel: "balcao", customer_id: o.customer_id, customer_name: o.customer_name + " · parte", customer_phone: o.customer_phone,
+        fulfillment: "balcao", subtotal: sub, delivery_fee: 0, discount: 0, total: sub, payment_method: pays[0]?.method || "dinheiro", payment_status: "pendente", status: "entregue",
+        table_no: o.table_no, parent_id: o.id, created_at: t, updated_at: t, order_items: moved };
+      paySplit(n, pays, cid); S.orders.unshift(n);
+      } catch (e) { o.order_items = backup; throw e; }
+      o.order_items = o.order_items.filter(i => i.qty > 0);
+      const restSub = n2(o.order_items.reduce((a, i) => a + i.total, 0)); o.subtotal = restSub; o.total = n2(Math.max(0, restSub + Number(o.delivery_fee || 0) - Math.min(Number(o.discount || 0), restSub)));
+      o.paid_parts = (o.paid_parts || []).concat([{ order_id: n.id, code: n.code, total: sub, at: t, payments: pays, items }]); o.updated_at = t;
+      tick("orders"); tick("cash");
+      return { id: n.id, code: n.code, total: sub, rest: o.total };
+    },
     async changeEmail(email) { S.user.email = email; },
     async changePassword() {},
     async setOptin(id, phone, v) { const o = S.orders.find(x => x.id === id); if (o) o.marketing_optin = v; },
@@ -1402,7 +1448,7 @@ function makeDemoApi() {
     async cashSessions({ from } = {}) { return clone(S.sessions.filter(s => !from || new Date(s.opened_at) >= from).sort((a, b) => b.opened_at.localeCompare(a.opened_at))
       .map(s => ({ ...s, cash_movements: S.movements.filter(m => m.session_id === s.id) }))); },
     async getUser() { return S.user; },
-    async signIn(email) { S.user = { email: email || "dono@brunosalgados.demo" }; },
+    async signIn(email) { S.user = { email: email || "dono@quiosquedatata.demo" }; },
     async signUp(email) { S.user = { email }; return true; },
     async signOut() { S.user = null; },
     async claimAdmin() { return true; },
@@ -1524,7 +1570,7 @@ function toast(msg, bad) {
 }
 function openSheet(html, { onClose, cls = "" } = {}) {
   const ov = h(`<div class="overlay"><div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div></div>`);
-  const close = () => { ov.remove(); document.removeEventListener("keydown", key); onClose?.(); };
+  const close = () => { if (!ov.isConnected) return; ov.remove(); document.removeEventListener("keydown", key); onClose?.(); bus.emit("sheet-closed"); };
   const key = e => { if (e.key === "Escape") close(); };
   ov.addEventListener("click", e => { if (e.target === ov) close(); });
   document.addEventListener("keydown", key);
@@ -1584,7 +1630,7 @@ function setQty(id, q) {
 }
 
 async function startClient() {
-  document.title = "Bruno Salgados";
+  document.title = CL.s?.store_name || "Quiosque da Tata";
   const root = $("#app");
   root.innerHTML = `<div class="c-wrap" id="c-wrap"><div class="empty">Carregando o cardápio…</div></div><div class="cartbar" id="cartbar" hidden></div>`;
   await loadClientData();
@@ -2016,7 +2062,7 @@ const head = (title, sub, actions = "") => `<div class="page-h"><div><h2>${esc(t
 
 /* ---------- arranque e login ---------- */
 async function startAdmin() {
-  document.title = "Bruno Salgados · Painel";
+  document.title = "Quiosque da Tata · Painel";
   AD.user = await API.getUser();
   // só tira o acesso se o servidor disser que a conta não é do dono; falha de internet não desloga ninguém
   if (AD.user) { let ok = null; for (const w of [0, 2000, 4000]) { if (w) await new Promise(r => setTimeout(r, w)); try { ok = await API.claimAdmin(); break; } catch {} }
@@ -2034,7 +2080,7 @@ async function startAdmin() {
   const checkNew = (first) => API.orders({ from: new Date(Date.now() - 2 * 864e5) }).then(os => {
     const pend = os.filter(o => o.channel === "app" && o.status === "novo" && !AD.seen.has(o.id)).reverse();
     pend.forEach((o, i) => { AD.seen.add(o.id); enqueueOrder(o.id, { sound: i === pend.length - 1 }); });
-    if (!first && pend.length) { refreshNav(); if (["inicio", "pedidos"].includes(AD.view)) renderView(); } }).catch(() => {});
+    if (!first && pend.length) { refreshNav(); if (["inicio", "pedidos"].includes(AD.view)) scheduleRender(); } }).catch(() => {});
   checkNew(true);
   // reserva: se a conexão ao vivo cair, confere pedidos novos a cada 30 segundos
   clearInterval(AD.poll); AD.poll = setInterval(() => { if (AD.user) checkNew(false); }, 30000);
@@ -2044,9 +2090,10 @@ async function startAdmin() {
       if (p?.eventType === "INSERT" && o?.channel === "app" && o.status === "novo" && !AD.seen?.has(o.id)) { AD.seen?.add(o.id); AD.newIds.add(o.id); enqueueOrder(o.id); }
       if (p?.eventType === "UPDATE" && o?.mp_paid_at && o.payment_status === "pago" && Date.now() - new Date(o.mp_paid_at) < 120e3 && !(AD.mpOk ||= new Set()).has(o.id)) {
         AD.mpOk.add(o.id); toast(`Pagamento online confirmado · pedido #${o.code} (${money(o.total)})`); }
-      refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) renderView(); });
-    bus.on("cash", () => AD.user && AD.view === "caixa" && renderView());
-    bus.on("products", debounce(() => AD.user && ["produtos", "inicio"].includes(AD.view) && renderView(), 400));
+      refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) scheduleRender(); });
+    bus.on("cash", () => AD.user && AD.view === "caixa" && scheduleRender());
+    bus.on("products", () => AD.user && ["produtos", "inicio"].includes(AD.view) && scheduleRender(600));
+    bus.on("sheet-closed", () => { if (AD.user && AD.rDirty && !$(".overlay")) scheduleRender(80); });
     bus.on("theme", () => AD.user && ["inicio", "relatorios"].includes(AD.view) && renderView());
   }
 }
@@ -2057,7 +2104,7 @@ function beep() { try { audioCtx ||= new AudioContext(); const o = audioCtx.crea
 function renderLogin() {
   const demo = API.mode === "demo";
   $("#app").innerHTML = `<div class="login"><div class="card">
-    <div class="brand">${LOGO}<div><div class="brand-name">Bruno Salgados</div><div class="brand-sub">Painel do dono</div></div></div>
+    <div class="brand">${LOGO}<div><div class="brand-name">Quiosque da Tata</div><div class="brand-sub">Painel do dono</div></div></div>
     ${demo ? `<p class="muted">Você está no modo demonstração, com dados de exemplo. Nada aqui afeta a loja de verdade.</p>
       <button class="btn primary block" id="lg-demo">Entrar na demonstração</button>`
     : `<p class="muted" style="font-size:.9rem">Entre com o e-mail e a senha do painel. Você só faz isso uma vez neste aparelho: depois ele abre direto.</p>
@@ -2077,7 +2124,7 @@ function renderLogin() {
 function renderShell() {
   const hi = new Date().getHours(), greet = hi < 12 ? "Bom dia" : hi < 18 ? "Boa tarde" : "Boa noite";
   $("#app").innerHTML = `<div class="a-shell" id="a-shell"><div class="scrim" id="a-scrim"></div>
-    <aside class="a-side" aria-label="Menu do painel"><div class="brand">${LOGO}<div><div class="brand-name">Bruno Salgados</div><div class="brand-sub">Painel do dono</div></div></div>
+    <aside class="a-side" aria-label="Menu do painel"><div class="brand">${LOGO}<div><div class="brand-name">${esc(AD.s?.store_name || "Quiosque da Tata")}</div><div class="brand-sub">Painel do dono</div></div></div>
       <nav id="a-nav" style="display:flex;flex-direction:column;gap:4px"></nav>
       <div class="side-foot"><div class="store-card"><label class="switch"><span><b id="sc-l">${AD.s.is_open ? "Loja aberta" : "Loja fechada"}</b></span><input type="checkbox" id="sc-open" ${AD.s.is_open ? "checked" : ""}></label>
         <small>Quando fechada, o app não aceita pedidos.</small></div></div></aside>
@@ -2129,8 +2176,20 @@ async function refreshNav() {
   const bn = $("#a-bell-n"); if (bn) { bn.hidden = !news; bn.textContent = news; }
 }
 function go(v) { AD.view = v; try { history.replaceState(null, "", "#admin-" + v); } catch {} $("#a-shell")?.classList.remove("nav-open"); closePops(); refreshNav(); renderView(); window.scrollTo(0, 0); }
+/* atualizações que chegam sozinhas (pedido novo, pagamento, estoque) não redesenham a tela na hora:
+   juntam num redesenho só e esperam a janela aberta (venda, pedido) fechar. Isso evita travar PC mais fraco. */
+function scheduleRender(delay = 450) {
+  clearTimeout(AD.rTimer);
+  AD.rTimer = setTimeout(() => { if ($(".overlay")) { AD.rDirty = true; return; } AD.rDirty = false; renderView(); }, delay);
+}
 async function renderView() {
   const el = $("#a-view"); if (!el) return;
+  // um redesenho por vez: se outro for pedido no meio, roda de novo no fim
+  if (AD.rendering) { AD.rAgain = true; return; }
+  AD.rendering = true;
+  try { await renderViewNow(el); } finally { AD.rendering = false; if (AD.rAgain) { AD.rAgain = false; scheduleRender(60); } }
+}
+async function renderViewNow(el) {
   AD.charts.forEach(c => c.destroy()); AD.charts = [];
   try { await ({ inicio: vInicio, vendas: vVendas, pedidos: vPedidos, caixa: vCaixa, clientes: vClientes, produtos: vProdutos, stories: vStories, relatorios: vRelatorios, ajustes: vAjustes, ajuda: vAjuda, mensagens: vMensagens }[AD.view])(el); magnify(document); }
   catch (e) { console.error(e); el.innerHTML = `<div class="card empty-row"><h3>Não deu para carregar</h3><p>${esc(errMsg(e))}</p><button class="btn" onclick="renderView()">Tentar de novo</button></div>`; }
@@ -2250,7 +2309,8 @@ async function vVendas(el) {
       return `<article class="aw tab" data-tab="${o.id}" title="Dois cliques para editar">
         <div class="aw-h"><div><b>${o.table_no ? "Mesa " + o.table_no : esc(o.customer_name)}</b><span class="faint">Nº ${o.code} · aberta ${fmtTime(o.created_at)} · há ${mins < 60 ? mins + " min" : Math.floor(mins / 60) + " h"}</span></div><span class="st preparando">Comendo</span></div>
         <div class="aw-items">${(o.order_items || []).map(i => `<span>${i.qty}× ${esc(i.name)}</span>`).join("")}</div>
-        <div class="aw-f"><b class="num" style="font-size:1.15rem">${money(o.total)}</b><span class="row" style="gap:8px"><button class="btn sm ghost" data-edit="${o.id}">Editar</button><button class="btn sm primary" data-pay="${o.id}">Pagar</button></span></div>
+        ${o.paid_parts?.length ? `<div class="aw-paid">${ICON.check}Já pagou ${money(sumBy(o.paid_parts, x => Number(x.total)))} em ${o.paid_parts.length} parte${o.paid_parts.length > 1 ? "s" : ""} · falta ${money(o.total)}</div>` : ""}
+        <div class="aw-f"><b class="num" style="font-size:1.15rem">${money(o.total)}</b><span class="row" style="gap:8px"><button class="btn sm ghost" data-edit="${o.id}">Editar</button>${(o.order_items || []).reduce((a, i) => a + i.qty, 0) > 1 ? `<button class="btn sm ghost" data-part="${o.id}" title="Uma pessoa paga só o que consumiu">Parte</button>` : ""}<button class="btn sm primary" data-pay="${o.id}">Pagar</button></span></div>
       </article>`; }).join("")}</div>` : `<p class="muted">Nenhuma conta aberta. Na nova venda, escolha a mesa e toque em <b>Aguardar pagamento</b> para o cliente pagar no fim.</p>`}
   </section>`;
   $$("[data-go]", el).forEach(b => b.onclick = () => go(b.dataset.go));
@@ -2258,13 +2318,14 @@ async function vVendas(el) {
   const byId = id => open.find(o => o.id === id);
   $$("[data-edit]", el).forEach(b => b.onclick = e => { e.stopPropagation(); saleModal({ edit: byId(b.dataset.edit) }); });
   $$("[data-pay]", el).forEach(b => b.onclick = e => { e.stopPropagation(); saleModal({ edit: byId(b.dataset.pay), toPay: true }); });
+  $$("[data-part]", el).forEach(b => b.onclick = e => { e.stopPropagation(); saleModal({ edit: byId(b.dataset.part), part: true }); });
   $$("[data-tab]", el).forEach(c => c.ondblclick = () => saleModal({ edit: byId(c.dataset.tab) }));
   $$("[data-tbl]", el).forEach(b => b.onclick = () => { const o = open.find(x => x.table_no === +b.dataset.tbl); o ? saleModal({ edit: o }) : saleModal({ mesa: +b.dataset.tbl }); });
   $("#sv-today").onclick = () => todaySales(orders);
   if (!AD.saleKey) { AD.saleKey = true; document.addEventListener("keydown", e => { if (e.key === "F2" && AD.view === "vendas" && !$(".overlay")) { e.preventDefault(); saleModal(); } }); }
 }
 
-async function saleModal({ edit, toPay, mesa } = {}) {
+async function saleModal({ edit, toPay, mesa, part } = {}) {
   const [prods, custs, sess, open] = await Promise.all([API.products(), API.customers(), API.cashCurrent(), openTabs()]);
   if (edit) edit = open.find(o => o.id === edit.id) || edit;
   const act = prods.filter(p => p.is_active || edit?.order_items?.some(i => i.product_id === p.id));
@@ -2273,7 +2334,8 @@ async function saleModal({ edit, toPay, mesa } = {}) {
   const nT = Number(AD.s?.table_count || 0), busyT = new Set(open.filter(o => o.id !== edit?.id).map(o => o.table_no).filter(Boolean));
   const S = { items: edit ? (edit.order_items || []).filter(i => i.product_id).map(i => ({ id: i.product_id, qty: i.qty })) : [], step: toPay ? "pay" : "prod", pays: [],
     cust: edit?.customer_id ? custs.find(c => c.id === edit.customer_id) || null : null, disc: Number(edit?.discount || 0), method: null, q: "", sel: 0, mesa: edit ? edit.table_no || null : mesa || null,
-    ent: { on: false, name: "", phone: "", address: "", ref: "", fee: 0 } };
+    ent: { on: false, name: "", phone: "", address: "", ref: "", fee: 0 }, part: edit && part ? {} : null };
+  if (S.part) S.step = "part";
   const title = edit ? (edit.table_no ? `Mesa ${edit.table_no}` : `Conta nº ${edit.code}`) : "Nova venda";
   const sh = openSheet(`<div class="sheet-head"><div><h2>${esc(title)}</h2><p class="faint" id="sm-sub" style="margin-top:2px">1. Escolha os produtos</p></div><button class="btn icon ghost" data-close aria-label="Fechar">✕</button></div>
     <div class="sale"><div class="sale-left" id="sm-left"></div><aside class="sale-right" id="sm-right"></aside></div><div class="sm-bar" id="sm-bar" hidden></div>`, { cls: "wide" });
@@ -2281,7 +2343,19 @@ async function saleModal({ edit, toPay, mesa } = {}) {
   const line = id => act.find(p => p.id === id);
   const lines = () => S.items.map(i => ({ ...i, p: line(i.id) }));
   const fee = () => S.ent.on ? Number(S.ent.fee || 0) : 0;
-  const sub = () => sumBy(lines(), l => l.p.price * l.qty), total = () => n2(Math.max(0, sub() + fee() - S.disc));
+  const fullTotal = () => n2(Math.max(0, sub() + fee() - S.disc));
+  /* pagar só uma parte da mesa: S.part guarda quantos de cada produto essa pessoa está pagando */
+  const origSig = edit ? JSON.stringify((edit.order_items || []).map(i => [i.product_id, i.qty]).sort()) : "";
+  const changed = () => !!edit && JSON.stringify(S.items.map(i => [i.id, i.qty]).sort()) !== origSig;
+  const unitOf = id => { const oi = edit?.order_items?.find(i => i.product_id === id); return !changed() && oi ? Number(oi.unit_price) : Number(line(id)?.price || 0); };
+  const partLines = () => S.part ? Object.entries(S.part).filter(([, q]) => q > 0).map(([id, q]) => ({ id, qty: q, p: line(id), up: unitOf(id) })) : [];
+  const partTotal = () => n2(sumBy(partLines(), l => l.up * l.qty));
+  const partAll = () => !!S.part && S.items.every(i => (S.part[i.id] || 0) >= i.qty);
+  const total = () => S.part && S.step !== "prod" ? partTotal() : fullTotal();
+  const sub = () => sumBy(lines(), l => l.p.price * l.qty);
+  const paidBefore = () => sumBy(edit?.paid_parts || [], x => Number(x.total));
+  const partsHistory = () => edit?.paid_parts?.length ? `<div class="box parts-done"><div class="calc-row"><b>Já pago nesta ${edit.table_no ? "mesa" : "conta"}</b><b class="num" style="color:var(--good)">${money(paidBefore())}</b></div>
+    ${edit.paid_parts.map(x => `<div class="calc-row faint"><span>Nº ${x.code} · ${fmtTime(x.at)} · ${(x.payments || []).map(y => METHOD_LABEL[y.method] || y.method).join(" + ")}</span><span class="num">${money(x.total)}</span></div>`).join("")}</div>` : "";
   // entrega feita pelo balcão: precisa de nome e endereço antes de seguir
   const entOk = () => { if (!S.ent.on) return true; if (!(S.ent.name || S.cust?.name || "").trim()) { toast("Digite o nome do cliente da entrega.", true); $("#se-name", el)?.focus(); return false; }
     if (!S.ent.address.trim()) { toast("Digite o endereço da entrega.", true); $("#se-addr", el)?.focus(); return false; } return true; };
@@ -2292,7 +2366,7 @@ async function saleModal({ edit, toPay, mesa } = {}) {
     const it = S.items.find(i => i.id === p.id); if (it) it.qty += n; else S.items.push({ id: p.id, qty: n }); drawRight(); drawList(); };
 
   function drawLeft() {
-    $("#sm-sub", el).textContent = S.step === "prod" ? (edit ? "Adicione ou tire produtos da conta" : "1. Escolha os produtos") : S.step === "pay" ? (edit ? "Fechar a conta" : "2. Forma de pagamento") : "Venda concluída";
+    $("#sm-sub", el).textContent = S.step === "part" ? "Marque o que essa pessoa está pagando" : S.step === "prod" ? (edit ? "Adicione ou tire produtos da conta" : "1. Escolha os produtos") : S.step === "pay" ? (S.part ? "Receber a parte" : edit ? "Fechar a conta" : "2. Forma de pagamento") : "Venda concluída";
     const L = $("#sm-left", el);
     if (S.step === "prod") {
       L.innerHTML = `<label class="sm-search">${ICON.search}<input id="sm-q" placeholder="Digite o código ou o nome do produto" autocomplete="off" value="${esc(S.q)}" aria-label="Código ou nome do produto"></label>
@@ -2304,6 +2378,21 @@ async function saleModal({ edit, toPay, mesa } = {}) {
         if (e.key === "Enter") { e.preventDefault(); const p = f[S.sel]; if (p) { add(p); q.value = S.q = ""; S.sel = 0; drawList(); } } };
       drawList(); if (matchMedia("(min-width:720px)").matches) setTimeout(() => q.focus(), 60);
     } else if (S.step === "pay") drawPay();
+    else if (S.step === "part") drawPart();
+  }
+  function drawPart() {
+    const L = $("#sm-left", el);
+    L.innerHTML = `<button class="link-btn" id="sm-back" style="align-self:flex-start">← Voltar à conta</button>
+      <p class="muted" style="font-size:.92rem">Toque no + do que essa pessoa consumiu. O resto continua na ${edit.table_no ? "mesa" : "conta"} para pagar depois.</p>
+      <div class="part-list">${lines().map(l => { const q = S.part[l.id] || 0;
+        return `<div class="part-row ${q ? "on" : ""}"><div class="grow"><b>${esc(l.p.name)}</b><span class="faint num">${money(unitOf(l.id))} cada · ${l.qty} na mesa</span></div>
+          <span class="qty"><button data-pm="${l.id}" aria-label="Tirar um" ${q ? "" : "disabled"}>−</button><b class="num">${q}</b><button data-pp="${l.id}" aria-label="Pôr um" ${q >= l.qty ? "disabled" : ""}>+</button></span>
+          <button class="link-btn" data-pa="${l.id}" ${q >= l.qty ? "hidden" : ""}>Todos</button></div>`; }).join("")}</div>`;
+    $("#sm-back", L).onclick = () => { S.part = null; S.step = "prod"; S.pays = []; drawLeft(); drawRight(); };
+    const set = (id, q) => { const max = S.items.find(i => i.id === id)?.qty || 0; S.part[id] = Math.max(0, Math.min(max, q)); drawPart(); drawRight(); };
+    $$("[data-pp]", L).forEach(b => b.onclick = () => set(b.dataset.pp, (S.part[b.dataset.pp] || 0) + 1));
+    $$("[data-pm]", L).forEach(b => b.onclick = () => set(b.dataset.pm, (S.part[b.dataset.pm] || 0) - 1));
+    $$("[data-pa]", L).forEach(b => b.onclick = () => set(b.dataset.pa, 999));
   }
   const filtered = () => { const t = S.q.trim().toLowerCase(); if (!t) return act;
     const ex = act.filter(p => (p.code || "").toLowerCase() === t); return ex.concat(act.filter(p => !ex.includes(p) && ((p.code || "").toLowerCase().startsWith(t) || p.name.toLowerCase().includes(t)))); };
@@ -2325,7 +2414,8 @@ async function saleModal({ edit, toPay, mesa } = {}) {
         <div id="sm-form"></div>
         ${S.pays.length ? "" : `<p class="faint" style="font-size:.85rem">Pode dividir: por exemplo, uma parte no Pix e o resto em dinheiro. Basta lançar o primeiro valor e escolher a próxima forma.</p>`}`
       : `<div class="pay-done">${ICON.checkBig}<b>Pagamento completo</b>${change() > 0 ? `<span>Troco: <b class="num">${money(change())}</b></span>` : ""}</div>`}`;
-    $("#sm-back", L).onclick = () => { S.step = "prod"; S.pays = []; S.method = null; drawLeft(); drawRight(); };
+    $("#sm-back", L).onclick = () => { S.step = S.part ? "part" : "prod"; S.pays = []; S.method = null; drawLeft(); drawRight(); };
+    if (S.part) $("#sm-back", L).textContent = "← Voltar e mudar o que está pagando";
     $$("[data-m]", L).forEach(b => b.onclick = () => { S.method = b.dataset.m; drawPay(); drawRight(); });
     drawForm();
   }
@@ -2359,6 +2449,7 @@ async function saleModal({ edit, toPay, mesa } = {}) {
     }
   }
   function drawRight() {
+    if (S.part) return drawRightPart();
     const R = $("#sm-right", el), ls = lines(), rem = remaining(), editing = S.step === "prod";
     const needCash = S.pays.some(x => x.method !== "fiado") && !sess;
     const mesaSel = nT ? `<div class="field"><label for="sm-mesa">Mesa</label><select class="input" id="sm-mesa" ${!editing && !edit ? "" : ""}><option value="">Sem mesa (balcão)</option>${Array.from({ length: nT }, (_, i) => i + 1).map(n => `<option value="${n}" ${S.mesa === n ? "selected" : ""} ${busyT.has(n) ? "disabled" : ""}>Mesa ${n}${busyT.has(n) ? " (ocupada)" : ""}</option>`).join("")}</select></div>` : "";
@@ -2369,7 +2460,7 @@ async function saleModal({ edit, toPay, mesa } = {}) {
         <div class="field"><label for="se-ref">Referência (opcional)</label><input class="input" id="se-ref" value="${esc(E.ref)}" placeholder="Ex.: portão verde"></div>
         <div class="field"><label for="se-fee">Taxa de entrega (R$)</label><input class="input num" id="se-fee" inputmode="decimal" value="${E.fee ? moneyInput(E.fee) : ""}" placeholder="0,00"></div></div>` : ""}` : "";
     const entInfo = E.on && !editing ? `<div class="box ent-info">${ICON.pin}<div><b>Entrega · ${esc(E.name || S.cust?.name || "")}</b><span class="faint">${esc(E.address)}${E.ref ? " · " + esc(E.ref) : ""}</span></div></div>` : "";
-    R.innerHTML = `<h3>${edit ? "Conta" : "Resumo da venda"}</h3>${entSel}${entInfo}${(editing || !edit) && !E.on ? mesaSel : ""}
+    R.innerHTML = `<h3>${edit ? "Conta" : "Resumo da venda"}</h3>${partsHistory()}${entSel}${entInfo}${(editing || !edit) && !E.on ? mesaSel : ""}
       <div class="sm-cart">${ls.length ? ls.map(l => `<div class="sm-line"><div class="grow"><b>${esc(l.p.name)}</b><span class="faint num">${money(l.p.price)} cada</span></div>
         ${editing ? `<span class="qty"><button data-m="${l.id}" aria-label="Menos">−</button><b class="num">${l.qty}</b><button data-pl="${l.id}" aria-label="Mais">+</button></span>` : `<span class="faint num">${l.qty}×</span>`}
         <b class="num">${money(l.p.price * l.qty)}</b></div>`).join("") : `<p class="faint" style="padding:18px 0;text-align:center">Nenhum produto ainda.<br>Toque num produto para adicionar.</p>`}</div>
@@ -2380,6 +2471,7 @@ async function saleModal({ edit, toPay, mesa } = {}) {
           ${rem > 0 ? `<div class="calc-row" style="color:var(--bad)"><span style="color:inherit">Falta</span><b class="num">${money(rem)}</b></div>` : change() > 0 ? `<div class="calc-row" style="color:var(--good)"><span style="color:inherit">Troco</span><b class="num">${money(change())}</b></div>` : ""}</div>` : ""}
         ${editing ? `<button class="btn primary block big-btn" id="sm-next">${edit ? "Pagar e concluir" : "Ir para pagamento"} ${ICON.arrow}</button>`
           : `<button class="btn primary block big-btn" id="sm-fin" ${rem > 0 || needCash ? "disabled" : ""}>${needCash ? "Abra o caixa para receber" : rem > 0 ? "Falta " + money(rem) : edit ? "Concluir venda" : "Pagar agora e finalizar"}</button>`}
+        ${edit && editing && ls.length > 1 || edit && editing && ls[0]?.qty > 1 ? `<button class="btn block part-btn" id="sm-part">${ICON.users}Pagar só uma parte</button>` : ""}
         ${edit ? `<button class="btn ghost block" id="sm-save">Salvar alterações e voltar a esperar</button>` : `<button class="btn ghost block" id="sm-later">${ICON.clockF}${E.on ? "Receber na entrega" : "Aguardar pagamento" + (S.mesa ? " · Mesa " + S.mesa : "")}</button>`}` : ""}
       ${edit ? `<button class="link-btn" id="sm-cancel" style="color:var(--bad);align-self:center">Cancelar esta conta</button>` : ""}`;
     const bar = $("#sm-bar", el), n = sumBy(ls, l => l.qty);
@@ -2401,6 +2493,7 @@ async function saleModal({ edit, toPay, mesa } = {}) {
     $("#sm-fin", R) && ($("#sm-fin", R).onclick = e => finish(true, e.currentTarget));
     $("#sm-later", R) && ($("#sm-later", R).onclick = e => { if (entOk()) finish(false, e.currentTarget); });
     $("#sm-save", R) && ($("#sm-save", R).onclick = e => finish(false, e.currentTarget));
+    $("#sm-part", R) && ($("#sm-part", R).onclick = () => { S.part = {}; S.step = "part"; S.pays = []; S.method = null; drawLeft(); drawRight(); });
     $("#sm-mesa", R) && ($("#sm-mesa", R).onchange = e => { S.mesa = e.target.value ? +e.target.value : null; drawRight(); });
     $("#sm-cancel", R) && ($("#sm-cancel", R).onclick = async () => { if (!(await confirmSheet("Cancelar a conta?", "Os produtos voltam para o estoque e a conta some da lista.", "Cancelar conta", true))) return;
       try { await API.setStatus(edit.id, "cancelado"); toast("Conta cancelada"); sh.close(); if (AD.view === "vendas") renderView(); } catch (x) { toast(errMsg(x), true); } });
@@ -2413,13 +2506,29 @@ async function saleModal({ edit, toPay, mesa } = {}) {
     const items = S.items.map(i => ({ product_id: i.id, qty: i.qty }));
     const label = S.cust?.name || (S.mesa ? "Mesa " + S.mesa : "Balcão");
     let r;
+    if (edit && S.part) {
+      if (changed()) await API.setOrderItems(edit.id, items);
+      const parts = partLines().map(l => ({ product_id: l.id, qty: l.qty }));
+      r = await API.payOrderPart(edit.id, parts, pays, S.cust?.id);
+      S.step = "done"; $("#sm-sub", el).textContent = "Parte paga"; $("#sm-bar", el).hidden = true;
+      const ch = change(), where = edit.table_no ? "Mesa " + edit.table_no : "A conta";
+      $(".sale", el).innerHTML = `<div class="sale-ok">${ICON.checkBig}<h3>Parte paga · nº ${r.code}</h3>
+        <p class="muted">${money(r.total)} · ${pays.map(x => METHOD_LABEL[x.method]).join(" + ")}</p>${ch > 0 ? `<div class="diff ok" style="font-size:1.3rem">Troco: ${money(ch)}</div>` : ""}
+        <div class="box" style="display:block;text-align:center"><b>${where} continua aberta</b> <span class="faint">· falta receber</span> <b class="num">${money(r.rest)}</b></div>
+        <div class="row" style="justify-content:center"><button class="btn primary" id="sp-more">${ICON.users}Receber outra parte</button><button class="btn ghost" id="sm-print">${ICON.receipt}Imprimir cupom</button><button class="btn ghost" data-close>Fechar</button></div></div>`;
+      $("#sp-more", el).onclick = () => { sh.close(); saleModal({ edit: { id: edit.id }, part: true }); };
+      $("#sm-print", el).onclick = async () => { try { const full = await API.order(r.id); if (full) printReceipt(full); } catch (x) { toast(errMsg(x), true); } };
+      $$("[data-close]", el).forEach(b => b.onclick = () => sh.close());
+      if (AD.view === "vendas") scheduleRender();
+      return;
+    }
     if (edit) {
       const before = JSON.stringify((edit.order_items || []).map(i => [i.product_id, i.qty]).sort()), after = JSON.stringify(items.map(i => [i.product_id, i.qty]).sort());
       if (!items.length) throw new Error("CARRINHO_VAZIO");
       if (before !== after) await API.setOrderItems(edit.id, items);
       const patch = { table_no: S.mesa }; if (!edit.customer_id || S.cust) Object.assign(patch, { customer_name: label, customer_id: S.cust?.id || null });
       await API.updateOrder(edit.id, patch);
-      if (!payNow) { toast(`${S.mesa ? "Mesa " + S.mesa : "Conta"} atualizada`); sh.close(); if (AD.view === "vendas") renderView(); return; }
+      if (!payNow) { toast(`${S.mesa ? "Mesa " + S.mesa : "Conta"} atualizada`); sh.close(); if (AD.view === "vendas") scheduleRender(60); return; }
       await API.payOrderSplit(edit.id, pays, S.cust?.id); await API.setStatus(edit.id, "entregue");
       r = { code: edit.code, total: total() };
     } else {
@@ -2443,8 +2552,33 @@ async function saleModal({ edit, toPay, mesa } = {}) {
     const oid = edit?.id || r.id;
     $("#sm-print", el).onclick = async () => { try { const full = await API.order(oid); if (full) printReceipt(full); } catch (x) { toast(errMsg(x), true); } };
     $$("[data-close]", el).forEach(b => b.onclick = () => sh.close());
-    if (AD.view === "vendas") renderView();
+    if (AD.view === "vendas") scheduleRender();
   });
+  function drawRightPart() {
+    const R = $("#sm-right", el), pl = partLines(), pt = partTotal(), rest = n2(fullTotal() - pt), rem = remaining(), choosing = S.step === "part";
+    const needCash = S.pays.some(x => x.method !== "fiado") && !sess;
+    R.innerHTML = `<h3>${edit.table_no ? "Mesa " + edit.table_no : "Conta"} · parte</h3>${partsHistory()}
+      <div class="sm-cart">${pl.length ? pl.map(l => `<div class="sm-line"><div class="grow"><b>${esc(l.p.name)}</b><span class="faint num">${money(l.up)} cada</span></div><span class="faint num">${l.qty}×</span><b class="num">${money(l.up * l.qty)}</b></div>`).join("")
+        : `<p class="faint" style="padding:18px 0;text-align:center">Nada marcado ainda.<br>Toque no + do que essa pessoa vai pagar.</p>`}</div>
+      <div class="total-line"><span class="muted">Esta parte</span><b>${money(pt)}</b></div>
+      <div class="calc-row"><span>Continua na ${edit.table_no ? "mesa" : "conta"}</span><b class="num">${money(Math.max(0, rest))}</b></div>
+      ${S.pays.length ? `<div class="sm-pays">${S.pays.map((x, i) => `<div class="calc-row"><span>${METHOD_LABEL[x.method]}${x.method === "fiado" && S.cust ? " · " + esc(S.cust.name) : ""}${x.change ? ` <span class="faint">(recebido ${money(x.received)})</span>` : ""}</span><span class="row" style="gap:6px;flex-wrap:nowrap"><b class="num">${money(x.amount)}</b><button class="x-btn" data-rm="${i}" aria-label="Remover pagamento">✕</button></span></div>`).join("")}
+        ${rem > 0 ? `<div class="calc-row" style="color:var(--bad)"><span style="color:inherit">Falta</span><b class="num">${money(rem)}</b></div>` : change() > 0 ? `<div class="calc-row" style="color:var(--good)"><span style="color:inherit">Troco</span><b class="num">${money(change())}</b></div>` : ""}</div>` : ""}
+      ${choosing ? (partAll() ? `<p class="diff bad" style="font-size:.9rem">Você marcou tudo. Para fechar a conta inteira, volte e use “Pagar e concluir”.</p>` : "")
+          + `<button class="btn primary block big-btn" id="sp-go" ${!pl.length || partAll() ? "disabled" : ""}>Receber esta parte ${ICON.arrow}</button>`
+        : `<button class="btn primary block big-btn" id="sm-fin" ${rem > 0 || needCash ? "disabled" : ""}>${needCash ? "Abra o caixa para receber" : rem > 0 ? "Falta " + money(rem) : "Concluir pagamento da parte"}</button>`}`;
+    const bar = $("#sm-bar", el);
+    bar.hidden = (S.step === "pay" && !!S.method) || !pl.length;
+    bar.innerHTML = choosing ? `<span><b class="num">${money(pt)}</b><span class="faint"> · fica ${money(Math.max(0, rest))}</span></span><button class="btn primary" id="spb-go" ${partAll() ? "disabled" : ""}>Receber ${ICON.arrow}</button>`
+      : rem > 0 ? `<span><span class="faint">Falta </span><b class="num" style="color:var(--bad)">${money(rem)}</b></span><button class="btn ghost" id="smb-sum">Ver resumo</button>`
+      : `<span><b class="num">${money(pt)}</b>${change() > 0 ? `<span class="faint"> · troco ${money(change())}</span>` : ""}</span><button class="btn primary" id="smb-fin" ${needCash ? "disabled" : ""}>Concluir</button>`;
+    const go2 = () => { S.step = "pay"; drawLeft(); drawRight(); el.scrollTo?.(0, 0); };
+    $("#sp-go", R) && ($("#sp-go", R).onclick = go2); $("#spb-go", bar) && ($("#spb-go", bar).onclick = go2);
+    $("#smb-sum", bar) && ($("#smb-sum", bar).onclick = () => R.scrollIntoView({ behavior: "smooth" }));
+    $("#smb-fin", bar) && ($("#smb-fin", bar).onclick = e => finish(true, e.currentTarget));
+    $("#sm-fin", R) && ($("#sm-fin", R).onclick = e => finish(true, e.currentTarget));
+    $$("[data-rm]", R).forEach(b => b.onclick = () => { S.pays.splice(+b.dataset.rm, 1); drawPay(); drawRight(); });
+  }
   drawLeft(); drawRight();
 }
 
@@ -2533,7 +2667,7 @@ function orderDetail(o) {
     ${o.status !== "cancelado" ? `<div class="row">${nx ? `<button class="btn primary" id="od-next">${{ preparando: o.status === "novo" ? "Aceitar pedido" : "Começar preparo", saiu: "Saiu para entrega", pronto: "Pronto para retirar", entregue: "Concluir pedido" }[nx[0]]}</button>` : ""}
       ${o.payment_status === "pendente" ? `<button class="btn good" id="od-pay">Receber pagamento</button>` : ""}
       <button class="btn ghost" id="od-print">${ICON.receipt}Imprimir recibo</button><button class="btn ghost" id="od-view">Ver recibo</button>
-      ${o.customer_phone ? `<a class="btn ghost" href="${waLink(o.customer_phone, `Oi ${o.customer_name}! Pedido #${o.code} da Bruno Salgados: ${msg}.`)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+      ${o.customer_phone ? `<a class="btn ghost" href="${waLink(o.customer_phone, `Oi ${o.customer_name}! Pedido #${o.code} do ${AD.s?.store_name || "Quiosque da Tata"}: ${msg}.`)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
       <button class="btn ghost" id="od-cancel" style="color:var(--bad)">Cancelar pedido</button></div>` : ""}`);
   const after = () => { sh.close(); renderView(); refreshNav(); };
   $("#od-next", sh.el) && ($("#od-next", sh.el).onclick = e => { if (o.status === "novo") { sh.close(); return enqueueOrder(o.id, { sound: false }); }
@@ -2659,7 +2793,7 @@ function printQty(q, title, sub) {
   const s = AD.s || {}, w = Number(s.receipt_width) === 58 ? 58 : 80, fam = RECEIPT_FONTS[s.receipt_font]?.[1] || RECEIPT_FONTS.mono[1];
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:${w}mm auto;margin:0}body{margin:0;font:${receiptFontPx(s, w)}px/1.35 ${fam};font-weight:${s.receipt_bold ? 700 : 400};color:#000}
     .rc{width:${w}mm;padding:3mm ${w === 58 ? 2 : 4}mm}.c{text-align:center}.b{font-weight:${s.receipt_bold ? 900 : 700}}.big{font-size:1.25em}.hr{border-top:1px dashed #000;margin:5px 0}.r{display:flex;justify-content:space-between;gap:8px}</style></head><body><div class="rc">
-    <div class="c b big">${esc(s.receipt_title || s.store_name || "Bruno Salgados")}</div><div class="c b">${esc(title)}</div><div class="c">${esc(sub)}</div><div class="hr"></div>
+    <div class="c b big">${esc(s.receipt_title || s.store_name || "Quiosque da Tata")}</div><div class="c b">${esc(title)}</div><div class="c">${esc(sub)}</div><div class="hr"></div>
     <div class="r b big"><span>${q.drinks ? "SALGADOS E DOCES" : "ITENS VENDIDOS"}</span><span>${q.salgados}</span></div>${q.drinks ? `<div class="r b"><span>BEBIDAS</span><span>${q.drinks}</span></div>` : ""}<div class="r"><span>Vendas</span><span>${q.pedidos}</span></div>
     ${q.byCat.length > 1 ? `<div class="hr"></div>${q.byCat.map(([c, n]) => `<div class="r"><span>${esc(c)}</span><span>${n}</span></div>`).join("")}` : ""}
     <div class="hr"></div>${q.prodList.map(r => `<div class="r"><span>${esc(r.name)}</span><span>${r.qty}</span></div>`).join("")}<div class="hr"></div></div></body></html>`;
@@ -2715,7 +2849,7 @@ async function vClientes(el) {
 }
 async function customerDetail(r) {
   const c = r.c, led = await API.customerLedger(c.id);
-  const msg = `Oi ${c.name.split(" ")[0]}! Aqui é da Bruno Salgados. Seu saldo em aberto é de ${money(c.balance)}.\n\nÚltimos lançamentos:\n` +
+  const msg = `Oi ${c.name.split(" ")[0]}! Aqui é do ${AD.s?.store_name || "Quiosque da Tata"}. Seu saldo em aberto é de ${money(c.balance)}.\n\nÚltimos lançamentos:\n` +
     led.slice(0, 8).map(l => `${fmtDate(l.created_at)} ${l.kind === "debito" ? "−" : "+"} ${money(l.amount)} ${l.description || ""}`).join("\n") + (AD.s?.pix_key ? `\n\nPix: ${AD.s.pix_key}` : "");
   const sh = openSheet(`<div class="sheet-head"><div class="who"><i>${initials(c.name)}</i><div><h2>${esc(c.name)}</h2><span class="faint" style="font-size:.86rem">${[c.phone, c.cpf && "CPF " + c.cpf, c.rg && "RG " + c.rg].filter(Boolean).map(esc).join(" · ")}</span></div></div><button class="btn icon ghost" data-close aria-label="Fechar">✕</button></div>
     <div class="mini-stats"><div><span>Total gasto</span><b>${money(r.total)}</b></div><div><span>Pedidos</span><b class="num">${r.n}</b></div><div><span>Frequência</span><b>${r.freq ? `a cada ${r.freq} d` : "—"}</b></div>
@@ -2908,7 +3042,7 @@ async function vAjustes(el) {
           <div class="field"><label for="aj-rs">Tamanho da letra: <b id="aj-rs-v">${Number(C.receipt_font_size) || 100}%</b></label><input type="range" id="aj-rs" data-k="receipt_font_size" min="70" max="180" step="5" value="${Number(C.receipt_font_size) || 100}" style="accent-color:var(--accent)"></div>
           ${sw("receipt_bold", "Letra em negrito", "Ajuda quando a impressora imprime fraco ou apagado")}
           <div class="card-h" style="margin-top:6px"><h3>Dados impressos</h3></div>
-          ${f("receipt_title", "Nome no topo do cupom", `placeholder="${esc(C.store_name || "Bruno Salgados")}"`)}
+          ${f("receipt_title", "Nome no topo do cupom", `placeholder="${esc(C.store_name || "Quiosque da Tata")}"`)}
           <div class="field"><label for="aj-rh">Linhas abaixo do nome</label><textarea class="input" id="aj-rh" data-k="receipt_header" rows="4" placeholder="CNPJ 00.000.000/0001-00&#10;${esc(C.address || "Rua, número, bairro")}&#10;WhatsApp ${esc(C.whatsapp || "(19) 99999-0000")}">${esc(C.receipt_header || "")}</textarea>
             <span class="faint" style="font-size:.8rem">Uma informação por linha (CNPJ, endereço, telefone, Instagram…). Em branco, sai o endereço e o WhatsApp da loja.</span></div>
           ${f("receipt_footer", "Mensagem no fim do cupom")}
@@ -3174,7 +3308,7 @@ async function vRelatorios(el) {
   $("#rp-csv").onclick = () => {
     const rows = [["Dia", "Pedidos", "Faturamento", "Dinheiro", "Pix", "Cartão", "Fiado", "Lucro estimado", "Despesas"], ...byDay.map(r => [dayKey(r.d), r.n, r.rev, r.din, r.pix, r.card, r.fiado, n2(r.lucro), r.desp].map(String))];
     const csv = rows.map(r => r.map(x => `"${String(x).replace(".", ",")}"`).join(";")).join("\n");
-    try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = `relatorio-bruno-salgados-${dayKey(from)}.csv`; a.click(); } catch {}
+    try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = `relatorio-quiosque-da-tata-${dayKey(from)}.csv`; a.click(); } catch {}
     copyText(csv);
   };
 }
@@ -3221,7 +3355,7 @@ function receiptHTML(o, s = AD.s || {}) {
   const line = (a, b, cls = "") => `<div class="r ${cls}"><span>${a}</span><span>${b}</span></div>`;
   const parts = payParts(o);
   const one = `<div class="rc">
-    <div class="c b big">${esc(s.receipt_title || s.store_name || "Bruno Salgados")}</div>
+    <div class="c b big">${esc(s.receipt_title || s.store_name || "Quiosque da Tata")}</div>
     ${header.length ? header.map(l => `<div class="c sm">${esc(l)}</div>`).join("")
       : `${s.address ? `<div class="c sm">${esc(s.address)}</div>` : ""}${s.whatsapp ? `<div class="c sm">WhatsApp ${esc(s.whatsapp)}</div>` : ""}`}
     <div class="hr"></div>
@@ -3315,13 +3449,13 @@ async function showIncoming() {
         <button class="btn sm" data-restock="${p.id}">Repor</button></div>`).join("")}<span class="faint" style="font-size:.8rem">O que acabou some do cardápio do cliente até você repor.</span></div>` : ""}
       <p class="muted">${auto ? "O recibo foi enviado para a impressora." : "Quer imprimir o recibo?"}</p>
       <div class="row" style="justify-content:center">${auto ? `<button class="btn ghost" id="inc-print">Imprimir de novo</button>` : `<button class="btn ghost" id="inc-skip">Sem recibo</button><button class="btn primary" id="inc-print">${ICON.receipt}Imprimir recibo</button>`}
-      ${o.customer_phone ? `<a class="btn ghost" href="${waLink(o.customer_phone, `Oi ${o.customer_name}! Seu pedido nº ${o.code} da ${s.store_name || "Bruno Salgados"} foi aceito e já está em preparo.`)}" target="_blank" rel="noopener">Avisar no WhatsApp</a>` : ""}</div>
+      ${o.customer_phone ? `<a class="btn ghost" href="${waLink(o.customer_phone, `Oi ${o.customer_name}! Seu pedido nº ${o.code} da ${s.store_name || "Quiosque da Tata"} foi aceito e já está em preparo.`)}" target="_blank" rel="noopener">Avisar no WhatsApp</a>` : ""}</div>
       <button class="link-btn" id="inc-next" style="align-self:center">${AD.queue.length > 1 ? `Ver próximo pedido (${AD.queue.length - 1}) ${ICON.arrow}` : "Fechar"}</button></div>`;
     $("#inc-print", body).onclick = () => printReceipt(accepted);
     $$("[data-restock]", body).forEach(b => b.onclick = () => amountStock(prods.find(p => p.id === b.dataset.restock), async (id, v) => { await API.setStock(id, Math.max(0, v)); b.closest(".sa-row").querySelector("span:nth-child(2)").outerHTML = `<span class="pay pago">${v} em estoque</span>`; b.remove(); }));
     $("#inc-skip", body) && ($("#inc-skip", body).onclick = next);
     $("#inc-next", body).onclick = next;
-    refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) renderView();
+    refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) scheduleRender();
   });
   $("#inc-no", sh.el).onclick = () => {
     stopAlert();
@@ -3333,7 +3467,7 @@ async function showIncoming() {
       await API.setStatus(o.id, "cancelado"); const why = $("#inc-why", body).value.trim();
       body.innerHTML = `<div class="inc-done"><h3>Pedido recusado</h3>${o.customer_phone ? `<a class="btn primary" href="${waLink(o.customer_phone, `Oi ${o.customer_name}, infelizmente não conseguimos aceitar seu pedido nº ${o.code}${why ? ": " + why : ""}. Desculpe!`)}" target="_blank" rel="noopener">Avisar o cliente no WhatsApp</a>` : ""}
         <button class="link-btn" id="inc-next" style="align-self:center">${AD.queue.length > 1 ? `Ver próximo pedido (${AD.queue.length - 1})` : "Fechar"}</button></div>`;
-      $("#inc-next", body).onclick = next; refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) renderView(); });
+      $("#inc-next", body).onclick = next; refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) scheduleRender(); });
   };
 }
 
@@ -3344,9 +3478,12 @@ const MAG = { items: [], raf: 0, x: -1e4, y: -1e4, on: false };
 function magSpring(it, target, dt) { const k = 150, c = 12, m = .1; const f = -k * (it.v - target) - c * it.vel; it.vel += f / m * dt; it.v += it.vel * dt; }
 function magTick(t) {
   const dt = Math.min(.032, (t - (MAG.last || t)) / 1000) || .016; MAG.last = t; let moving = false;
-  for (const it of MAG.items) {
-    if (!it.el.isConnected) continue;
-    const r = it.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  if (document.querySelector(".overlay")) { MAG.raf = 0; return; }
+  // lê todas as posições antes de mexer em qualquer estilo (evita recalcular a página a cada item)
+  const rects = MAG.items.map(it => it.el.isConnected ? it.el.getBoundingClientRect() : null);
+  for (const [i, it] of MAG.items.entries()) {
+    if (!rects[i]) continue;
+    const r = rects[i], cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const d = it.axis === "y" ? Math.abs(MAG.y - cy) + (MAG.x < r.left - 40 || MAG.x > r.right + 40 ? 1e4 : 0) : Math.hypot(MAG.x - cx, MAG.y - cy);
     const p = Math.max(0, 1 - d / it.range), target = p * p * (3 - 2 * p);
     // passo fixo pequeno para a mola ficar estável
@@ -3356,8 +3493,11 @@ function magTick(t) {
   }
   MAG.raf = moving || MAG.on ? requestAnimationFrame(magTick) : 0;
 }
+const LOW_END = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 4;
+// PC mais simples: sem desfoque atrás do topo e sem animação nos gráficos
+if (LOW_END) { document.documentElement.classList.add("lite"); if (window.Chart) Chart.defaults.animation = false; }
 function magnify(root) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  if (LOW_END || matchMedia("(prefers-reduced-motion: reduce)").matches || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
   MAG.items = MAG.items.filter(i => i.el.isConnected);
   const add = (el, axis, range, apply) => { if (el._mag) return; el._mag = 1; MAG.items.push({ el, axis, range, apply, v: 0, vel: 0 }); };
   $$(".qa, .stat, .cx-act, .pc, .sale-cta, .sale-today, .method, .kpi", root).forEach(el => { el.classList.add("mag");
@@ -3446,7 +3586,7 @@ function drawPromo(body, contacts, s, preset = AD.msgPreset) {
   const rp = recipientPicker(contacts, { preselect: c => c.optin, badge: c => c.optin ? `<span class="pay pago">autorizou</span>` : `<span class="pay estornado" title="Não marcou que quer receber promoções">sem autorização</span>` });
   $("#mg-rp", body).appendChild(rp);
   const text = () => $("#mg-text", body).value.trim();
-  const build = c => fillMsg(s.wa_promo_text || "{mensagem}", { nome: firstName(c.name), loja: s.store_name || "Bruno Salgados", mensagem: text(), link: appLink() });
+  const build = c => fillMsg(s.wa_promo_text || "{mensagem}", { nome: firstName(c.name), loja: s.store_name || "Quiosque da Tata", mensagem: text(), link: appLink() });
   const prev = () => { $("#mg-prev", body).innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ""}<span>${esc(build({ name: "Maria" })).replace(/\n/g, "<br>")}</span>`;
     const n = rp.selected().length, sem = rp.selected().filter(c => !c.optin).length;
     $("#mg-sum", body).innerHTML = `${n} contato${n === 1 ? "" : "s"}${sem ? ` · <span style="color:var(--warn)">${sem} sem autorização</span>` : ""}`; };
@@ -3469,7 +3609,7 @@ function drawPromo(body, contacts, s, preset = AD.msgPreset) {
 
 function drawDebts(body, contacts, s) {
   const debtors = contacts.filter(c => c.balance > 0.009).sort((a, b) => b.balance - a.balance);
-  const build = c => fillMsg(s.wa_debt_text, { nome: firstName(c.name), loja: s.store_name || "Bruno Salgados", valor: money(c.balance), pix: s.pix_key || "(chave Pix)", link: appLink() });
+  const build = c => fillMsg(s.wa_debt_text, { nome: firstName(c.name), loja: s.store_name || "Quiosque da Tata", valor: money(c.balance), pix: s.pix_key || "(chave Pix)", link: appLink() });
   body.innerHTML = `<div class="mg-grid"><div class="card"><div class="card-h"><h3>${ICON.receipt}Cobrança</h3><span class="pay pendente num">${money(sumBy(debtors, c => c.balance))} em aberto</span></div>
       <p class="muted" style="font-size:.9rem">Só aparecem os clientes com fiado em aberto. Cada um recebe a mensagem com o próprio saldo.</p>
       <div class="field"><label>Prévia</label><div class="wa-bubble" id="db-prev"></div></div>

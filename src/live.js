@@ -40,7 +40,7 @@ function receiptHTML(o, s = AD.s || {}) {
   const line = (a, b, cls = "") => `<div class="r ${cls}"><span>${a}</span><span>${b}</span></div>`;
   const parts = payParts(o);
   const one = `<div class="rc">
-    <div class="c b big">${esc(s.receipt_title || s.store_name || "Bruno Salgados")}</div>
+    <div class="c b big">${esc(s.receipt_title || s.store_name || "Quiosque da Tata")}</div>
     ${header.length ? header.map(l => `<div class="c sm">${esc(l)}</div>`).join("")
       : `${s.address ? `<div class="c sm">${esc(s.address)}</div>` : ""}${s.whatsapp ? `<div class="c sm">WhatsApp ${esc(s.whatsapp)}</div>` : ""}`}
     <div class="hr"></div>
@@ -134,13 +134,13 @@ async function showIncoming() {
         <button class="btn sm" data-restock="${p.id}">Repor</button></div>`).join("")}<span class="faint" style="font-size:.8rem">O que acabou some do cardápio do cliente até você repor.</span></div>` : ""}
       <p class="muted">${auto ? "O recibo foi enviado para a impressora." : "Quer imprimir o recibo?"}</p>
       <div class="row" style="justify-content:center">${auto ? `<button class="btn ghost" id="inc-print">Imprimir de novo</button>` : `<button class="btn ghost" id="inc-skip">Sem recibo</button><button class="btn primary" id="inc-print">${ICON.receipt}Imprimir recibo</button>`}
-      ${o.customer_phone ? `<a class="btn ghost" href="${waLink(o.customer_phone, `Oi ${o.customer_name}! Seu pedido nº ${o.code} da ${s.store_name || "Bruno Salgados"} foi aceito e já está em preparo.`)}" target="_blank" rel="noopener">Avisar no WhatsApp</a>` : ""}</div>
+      ${o.customer_phone ? `<a class="btn ghost" href="${waLink(o.customer_phone, `Oi ${o.customer_name}! Seu pedido nº ${o.code} da ${s.store_name || "Quiosque da Tata"} foi aceito e já está em preparo.`)}" target="_blank" rel="noopener">Avisar no WhatsApp</a>` : ""}</div>
       <button class="link-btn" id="inc-next" style="align-self:center">${AD.queue.length > 1 ? `Ver próximo pedido (${AD.queue.length - 1}) ${ICON.arrow}` : "Fechar"}</button></div>`;
     $("#inc-print", body).onclick = () => printReceipt(accepted);
     $$("[data-restock]", body).forEach(b => b.onclick = () => amountStock(prods.find(p => p.id === b.dataset.restock), async (id, v) => { await API.setStock(id, Math.max(0, v)); b.closest(".sa-row").querySelector("span:nth-child(2)").outerHTML = `<span class="pay pago">${v} em estoque</span>`; b.remove(); }));
     $("#inc-skip", body) && ($("#inc-skip", body).onclick = next);
     $("#inc-next", body).onclick = next;
-    refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) renderView();
+    refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) scheduleRender();
   });
   $("#inc-no", sh.el).onclick = () => {
     stopAlert();
@@ -152,7 +152,7 @@ async function showIncoming() {
       await API.setStatus(o.id, "cancelado"); const why = $("#inc-why", body).value.trim();
       body.innerHTML = `<div class="inc-done"><h3>Pedido recusado</h3>${o.customer_phone ? `<a class="btn primary" href="${waLink(o.customer_phone, `Oi ${o.customer_name}, infelizmente não conseguimos aceitar seu pedido nº ${o.code}${why ? ": " + why : ""}. Desculpe!`)}" target="_blank" rel="noopener">Avisar o cliente no WhatsApp</a>` : ""}
         <button class="link-btn" id="inc-next" style="align-self:center">${AD.queue.length > 1 ? `Ver próximo pedido (${AD.queue.length - 1})` : "Fechar"}</button></div>`;
-      $("#inc-next", body).onclick = next; refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) renderView(); });
+      $("#inc-next", body).onclick = next; refreshNav(); if (["inicio", "pedidos", "vendas"].includes(AD.view)) scheduleRender(); });
   };
 }
 
@@ -163,9 +163,12 @@ const MAG = { items: [], raf: 0, x: -1e4, y: -1e4, on: false };
 function magSpring(it, target, dt) { const k = 150, c = 12, m = .1; const f = -k * (it.v - target) - c * it.vel; it.vel += f / m * dt; it.v += it.vel * dt; }
 function magTick(t) {
   const dt = Math.min(.032, (t - (MAG.last || t)) / 1000) || .016; MAG.last = t; let moving = false;
-  for (const it of MAG.items) {
-    if (!it.el.isConnected) continue;
-    const r = it.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  if (document.querySelector(".overlay")) { MAG.raf = 0; return; }
+  // lê todas as posições antes de mexer em qualquer estilo (evita recalcular a página a cada item)
+  const rects = MAG.items.map(it => it.el.isConnected ? it.el.getBoundingClientRect() : null);
+  for (const [i, it] of MAG.items.entries()) {
+    if (!rects[i]) continue;
+    const r = rects[i], cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const d = it.axis === "y" ? Math.abs(MAG.y - cy) + (MAG.x < r.left - 40 || MAG.x > r.right + 40 ? 1e4 : 0) : Math.hypot(MAG.x - cx, MAG.y - cy);
     const p = Math.max(0, 1 - d / it.range), target = p * p * (3 - 2 * p);
     // passo fixo pequeno para a mola ficar estável
@@ -175,8 +178,11 @@ function magTick(t) {
   }
   MAG.raf = moving || MAG.on ? requestAnimationFrame(magTick) : 0;
 }
+const LOW_END = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 4;
+// PC mais simples: sem desfoque atrás do topo e sem animação nos gráficos
+if (LOW_END) { document.documentElement.classList.add("lite"); if (window.Chart) Chart.defaults.animation = false; }
 function magnify(root) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  if (LOW_END || matchMedia("(prefers-reduced-motion: reduce)").matches || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
   MAG.items = MAG.items.filter(i => i.el.isConnected);
   const add = (el, axis, range, apply) => { if (el._mag) return; el._mag = 1; MAG.items.push({ el, axis, range, apply, v: 0, vel: 0 }); };
   $$(".qa, .stat, .cx-act, .pc, .sale-cta, .sale-today, .method, .kpi", root).forEach(el => { el.classList.add("mag");
