@@ -958,8 +958,17 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-nume
 .parts-done{gap:4px;font-size:.9rem}
 .aw-paid{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--good);font-weight:600}
 .aw-paid .svg-i{width:16px;height:16px}
+/* novidades + instalar no celular */
+.novid{border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line))}
+.novid-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.novid-tag{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);margin-bottom:2px}
+.novid h3{font-size:1.05rem}
+.novid ul{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.novid li{font-size:.92rem;color:var(--fg-2)}
+#a-install .svg-i{width:20px;height:20px}
 </style>
 <script>window.BS_APP = "admin";</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));</script>
 </head><body>
 <div class="demo-bar" id="demo-bar" hidden></div>
 <div id="app"></div>
@@ -2018,6 +2027,24 @@ function openStories(start) {
 
 /* ======================= PAINEL DO DONO ======================= */
 const AD = { view: "inicio", s: null, user: null, newIds: new Set(), charts: [] };
+// instalar no celular (Android/Chrome): guarda o convite do navegador para um toque só
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); AD.install = e; const b = document.getElementById("a-install"); if (b) b.hidden = false; });
+addEventListener("appinstalled", () => { AD.install = null; const b = document.getElementById("a-install"); if (b) b.hidden = true; });
+
+// Novidades: cartão no início do painel, mostra o que mudou e some quando o dono fecha
+const NOVIDADES = { v: "2026-12-21", titulo: "Novidades de 21/12", itens: [
+  "Pagar só uma parte da mesa: quem vai embora paga o que consumiu e a mesa continua aberta.",
+  "Dois acessos: dono (vê tudo) e funcionário (opera as vendas, sem os relatórios de faturamento).",
+  "App no celular: toque no ícone de baixar, no topo, e tenha o painel na tela inicial do Android.",
+  "Correção do travamento ao finalizar a venda em computador mais simples."
+] };
+window.dismissNovid = el => { try { store.set("novid_v", NOVIDADES.v); } catch {} const c = el.closest(".novid"); if (c) c.remove(); };
+function novidadesCard() {
+  try { if (store.get("novid_v") === NOVIDADES.v) return ""; } catch {}
+  return `<section class="card novid"><div class="novid-h"><div><span class="novid-tag">Novidades</span><h3>${esc(NOVIDADES.titulo)}</h3></div>
+    <button class="x-btn" onclick="dismissNovid(this)" aria-label="Fechar">✕</button></div>
+    <ul>${NOVIDADES.itens.map(i => `<li>${esc(i)}</li>`).join("")}</ul></section>`;
+}
 const VIEWS = [
   ["inicio", "Início", "home"], ["vendas", "Vendas", "pos"], ["pedidos", "Pedidos", "orders"], ["caixa", "Caixa", "cash"],
   ["clientes", "Clientes", "people"], ["produtos", "Produtos", "box"], ["stories", "Stories", "story"], ["relatorios", "Relatórios", "chart"],
@@ -2132,7 +2159,7 @@ function renderShell() {
     <div class="a-main">
       <header class="a-top"><button class="icon-btn menu-btn" id="a-menu" aria-label="Abrir menu">${ICON.menu}</button>
         <div class="hello"><h1>${greet}, Bruno!</h1><p>Tenha um ótimo dia vendendo mais.</p></div>
-        <button class="icon-btn" id="a-bell" aria-label="Avisos">${ICON.bell}<span class="dotn num" id="a-bell-n" hidden></span></button>
+        <button class="icon-btn" id="a-install" aria-label="Instalar no celular" title="Instalar no celular" hidden><svg class="svg-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button><button class="icon-btn" id="a-bell" aria-label="Avisos">${ICON.bell}<span class="dotn num" id="a-bell-n" hidden></span></button>
         <button class="avatar" id="a-prof" aria-label="Conta">${"<b>B</b>"}${ICON.down}</button></header>
       <main class="a-body"><div class="a-inner" id="a-view"></div></main>
     </div></div>`;
@@ -2141,6 +2168,12 @@ function renderShell() {
   $("#sc-open").onchange = async e => { try { AD.s = await API.saveSettings({ is_open: e.target.checked }); $("#sc-l").textContent = AD.s.is_open ? "Loja aberta" : "Loja fechada";
     toast(AD.s.is_open ? "Loja aberta para pedidos" : "Loja fechada para pedidos"); } catch (x) { e.target.checked = !e.target.checked; toast(errMsg(x), true); } };
   $("#a-bell").onclick = e => { e.stopPropagation(); openBell(); };
+  const inst = $("#a-install"); if (inst) { inst.hidden = !AD.install;
+    inst.onclick = async () => {
+      if (!AD.install) { toast("No Chrome do Android, toque no menu ⋮ e em “Instalar aplicativo”.", false); return; }
+      AD.install.prompt(); const r = await AD.install.userChoice.catch(() => null);
+      if (r && r.outcome === "accepted") toast("Instalando o app no celular…"); AD.install = null; inst.hidden = true;
+    }; }
   $("#a-prof").onclick = e => { e.stopPropagation(); openProfile(); };
   refreshNav(); renderView();
 }
@@ -2231,6 +2264,7 @@ async function vInicio(el) {
     : !liveStories.length ? { t: "Poste o story do dia", d: "Uma foto da fornada saindo chama o cliente para pedir.", b: "Postar story", go: "stories" }
     : { t: "Mantenha seu cardápio sempre atualizado!", d: "Ofereça novidades e aumente suas vendas.", b: "Editar cardápio", go: "produtos" };
   el.innerHTML = `
+  ${novidadesCard()}
   <section class="dash-top">
     <div class="banner"><div class="glow"></div><div class="photo"><img src="${PHOTOS.coxinha}" alt=""></div>
       <div class="copy"><button class="badge" data-go="caixa">${sess ? ICON.check + "Caixa aberto · " + fmtTime(sess.opened_at) : ICON.lock + "Abrir o caixa"}</button>

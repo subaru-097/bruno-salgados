@@ -945,3 +945,11 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-nume
 .parts-done{gap:4px;font-size:.9rem}
 .aw-paid{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--good);font-weight:600}
 .aw-paid .svg-i{width:16px;height:16px}
+/* novidades + instalar no celular */
+.novid{border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line))}
+.novid-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.novid-tag{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);margin-bottom:2px}
+.novid h3{font-size:1.05rem}
+.novid ul{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.novid li{font-size:.92rem;color:var(--fg-2)}
+#a-install .svg-i{width:20px;height:20px}

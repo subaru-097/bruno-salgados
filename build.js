@@ -37,6 +37,7 @@ const page = (app, title) => `<!doctype html>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 ${headBits.replace("<title>Quiosque da Tata</title>", () => `<title>${title}</title>`)}
 <script>window.BS_APP = ${JSON.stringify(app)};</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));</script>
 </head><body>
 ${app ? siteBody(app) : bodyBits}
 </body></html>`;
