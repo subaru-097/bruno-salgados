@@ -187,6 +187,13 @@ function makeSupabaseApi(sb) {
     async signUp(email, password) { const { data, error } = await sb.auth.signUp({ email, password }); if (error) throw error; return !!data.session; },
     signOut: () => sb.auth.signOut(),
     claimAdmin: () => rpc("claim_admin"),
+    myRole: () => rpc("my_role"),
+    async equipe(action, payload = {}) {
+      const { data, error } = await sb.functions.invoke("equipe", { body: { action, ...payload } });
+      if (error) { let code; try { code = (await error.context.json()).error; } catch {} throw new Error(code || "FALHA_EQUIPE"); }
+      if (data?.error) throw new Error(data.error);
+      return data;
+    },
     async startOnlinePayment(orderId) {
       // a Edge Function "mp-checkout" cria a cobrança com o Access Token guardado no servidor e devolve o link de pagamento
       const { data, error } = await sb.functions.invoke("mp-checkout", { body: { order_id: orderId } });
@@ -482,6 +489,14 @@ function makeDemoApi() {
     async signUp(email) { S.user = { email }; return true; },
     async signOut() { S.user = null; },
     async claimAdmin() { return true; },
+    async myRole() { return store.get("demo_role") || "admin"; },
+    async equipe(action, payload = {}) {
+      S._eq ||= [{ user_id: "demo-dono", role: "admin", email: S.user?.email || "dono@quiosquedatata.demo", eu: true }];
+      if (action === "list") return { ok: true, equipe: clone(S._eq) };
+      if (action === "create") { if (S._eq.some(e => e.email === payload.email)) throw new Error("EMAIL_JA_USADO"); S._eq.push({ user_id: "demo-" + Date.now(), role: "user", email: payload.email, eu: false }); return { ok: true }; }
+      if (action === "remove") { S._eq = S._eq.filter(e => e.user_id !== payload.user_id); return { ok: true }; }
+      return { ok: true };
+    },
     async startOnlinePayment() { throw new Error("Na apresentação o pagamento online fica desligado."); },
     subscribeAll() {}
   };

@@ -953,3 +953,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-nume
 .novid ul{margin:10px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
 .novid li{font-size:.92rem;color:var(--fg-2)}
 #a-install .svg-i{width:20px;height:20px}
+.eq-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.eq-row:first-of-type{border-top:0}
+.eq-row .grow{display:flex;flex-direction:column;min-width:0;flex:1}
+.eq-row .grow b{overflow:hidden;text-overflow:ellipsis}

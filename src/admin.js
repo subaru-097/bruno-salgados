@@ -71,6 +71,7 @@ async function startAdmin() {
   if (!AD.user && API.mode === "demo") { await API.signIn(); AD.user = await API.getUser(); }
   if (!AD.user) return renderLogin();
   AD.s = await API.settings();
+  AD.role = (await API.myRole().catch(() => "admin")) || "admin";
   AD.sys = await API.systemStatus().catch(() => null);
   // faxina diária: tira do armazenamento os stories vencidos (plano grátis = 1 GB)
   try { const k = "bs_cleanup", d = dayKey(new Date()); if (localStorage.getItem(k) !== d) { localStorage.setItem(k, d); API.cleanupStories().catch(() => {}); } } catch {}
@@ -168,17 +169,53 @@ function openProfile() {
   if ($(".pop")) return closePops();
   const pop = h(`<div class="pop" role="menu" style="width:260px"><div class="pop-h">${esc(AD.user?.email || "Dono")}</div>
     <a href="${CLIENT_URL()}" target="_blank" rel="noopener">${ICON.bag}Ver cardápio do cliente</a><button id="pp-theme">${isDark() ? ICON.sun : ICON.moon}${isDark() ? "Modo claro" : "Modo escuro"}</button>
+    ${AD.role !== "user" ? `<button id="pp-team">${ICON.users}Funcionários</button>` : ""}
     <button id="pp-out">${ICON.out}Sair</button></div>`);
   $(".a-main").appendChild(pop);
   $("#pp-theme").onclick = () => { closePops(); themeToggle(); renderShell(); };
+  $("#pp-team") && ($("#pp-team").onclick = () => { closePops(); equipeModal(); });
   $("#pp-out").onclick = async () => { closePops(); if (API.mode === "demo") { location.hash = ""; return; } await API.signOut(); AD.user = null; renderLogin(); };
 }
+const EQUIPE_ERR = { SOMENTE_DONO: "Só o dono pode mexer na equipe.", EMAIL_INVALIDO: "E-mail inválido.", SENHA_CURTA: "A senha precisa de ao menos 6 caracteres.",
+  EMAIL_JA_USADO: "Esse e-mail já tem acesso.", NAO_REMOVA_VOCE: "Você não pode remover a si mesmo.", NAO_REMOVA_DONO: "O dono não é removido por aqui.", SEM_LOGIN: "Faça login de novo." };
+const eqErr = e => EQUIPE_ERR[e?.message] || "Não deu para concluir agora. Tente de novo.";
+
+function equipeModal() {
+  const sh = openSheet(`<div class="sheet-head"><h2>Funcionários</h2><button class="btn icon ghost" data-close aria-label="Fechar">✕</button></div>
+    <p class="muted" style="font-size:.92rem">O funcionário usa o painel para vender e atender, mas <b>não vê os relatórios nem o faturamento</b>. Só você, dono, vê o dinheiro.</p>
+    <form id="eq-form" class="box" style="display:flex;flex-direction:column;gap:10px">
+      <span class="lbl">Adicionar funcionário</span>
+      <input class="input" id="eq-email" type="email" placeholder="e-mail do funcionário" autocomplete="off" required>
+      <input class="input" id="eq-pass" type="text" placeholder="senha (mín. 6 caracteres)" autocomplete="off" required>
+      <button class="btn primary" id="eq-add" type="submit">Criar acesso</button>
+      <small class="faint">Anote a senha e passe para o funcionário. Ele entra com esse e-mail e senha.</small></form>
+    <div id="eq-list" class="box"><p class="faint">Carregando…</p></div>`);
+  const el = sh.el;
+  async function load() {
+    try { const r = await API.equipe("list");
+      const outros = (r.equipe || []).filter(x => x.role !== "admin");
+      $("#eq-list", el).innerHTML = `<span class="lbl">Com acesso hoje</span>
+        ${(r.equipe || []).filter(x => x.role === "admin").map(x => `<div class="eq-row"><div class="grow"><b>${esc(x.email || "Dono")}</b><span class="faint">Dono · vê tudo</span></div></div>`).join("")}
+        ${outros.length ? outros.map(x => `<div class="eq-row"><div class="grow"><b>${esc(x.email)}</b><span class="faint">Funcionário · sem relatórios</span></div><button class="btn sm ghost" data-rm="${x.user_id}">Remover</button></div>`).join("")
+          : `<p class="faint">Nenhum funcionário ainda.</p>`}`;
+      $$("[data-rm]", el).forEach(b => b.onclick = async () => { if (!confirm("Remover o acesso deste funcionário?")) return;
+        busy(b, async () => { try { await API.equipe("remove", { user_id: b.dataset.rm }); toast("Funcionário removido."); load(); } catch (e) { toast(eqErr(e), true); } }); });
+    } catch (e) { $("#eq-list", el).innerHTML = `<p class="faint">${esc(eqErr(e))}</p>`; }
+  }
+  $("#eq-form", el).onsubmit = e => { e.preventDefault();
+    const email = $("#eq-email", el).value.trim(), pass = $("#eq-pass", el).value;
+    busy($("#eq-add", el), async () => { try { await API.equipe("create", { email, password: pass });
+      toast("Acesso criado! Passe o e-mail e a senha ao funcionário."); $("#eq-email", el).value = ""; $("#eq-pass", el).value = ""; load(); }
+      catch (er) { toast(eqErr(er), true); } }); };
+  load();
+}
+
 async function refreshNav() {
   const orders = await API.orders({ from: new Date(Date.now() - 2 * 864e5) }).catch(() => []);
   const pend = orders.filter(o => o.channel === "app" && ["novo", "preparando", "pronto", "saiu"].includes(o.status)).length;
   const news = orders.filter(o => o.channel === "app" && o.status === "novo").length;
   const nav = $("#a-nav"); if (!nav) return;
-  nav.innerHTML = VIEWS.map(([k, l, i]) => `<button class="nav-btn" data-v="${k}" ${AD.view === k ? 'aria-current="page"' : ""}>${{ inicio: ICON.home, vendas: ICON.cart, pedidos: ICON.receipt, caixa: ICON.cash, clientes: ICON.users, produtos: ICON.cube, stories: ICON.story, relatorios: ICON.bars, ajustes: ICON.gear, ajuda: ICON.help, mensagens: ICON.wa }[k]}${l}${k === "pedidos" && pend ? `<span class="badge num">${pend}</span>` : ""}</button>`).join("");
+  nav.innerHTML = VIEWS.filter(([k]) => k !== "relatorios" || AD.role !== "user").map(([k, l, i]) => `<button class="nav-btn" data-v="${k}" ${AD.view === k ? 'aria-current="page"' : ""}>${{ inicio: ICON.home, vendas: ICON.cart, pedidos: ICON.receipt, caixa: ICON.cash, clientes: ICON.users, produtos: ICON.cube, stories: ICON.story, relatorios: ICON.bars, ajustes: ICON.gear, ajuda: ICON.help, mensagens: ICON.wa }[k]}${l}${k === "pedidos" && pend ? `<span class="badge num">${pend}</span>` : ""}</button>`).join("");
   $$("[data-v]", nav).forEach(b => b.onclick = () => go(b.dataset.v));
   const bn = $("#a-bell-n"); if (bn) { bn.hidden = !news; bn.textContent = news; }
 }
@@ -242,12 +279,12 @@ async function vInicio(el) {
     <div class="banner"><div class="glow"></div><div class="photo"><img src="${PHOTOS.coxinha}" alt=""></div>
       <div class="copy"><button class="badge" data-go="caixa">${sess ? ICON.check + "Caixa aberto · " + fmtTime(sess.opened_at) : ICON.lock + "Abrir o caixa"}</button>
         <h2>Mais vendas,<em>mais lucro!</em></h2></div></div>
-    <div class="stat">${ICON.cart}<span class="v">${money(dayRev(today))}</span><span class="l">Vendas hoje</span>${delta(dayRev(today), dayRev(yest))}${spark(last7.map(dayRev))}</div>
+    ${AD.role !== "user" ? `<div class="stat">${ICON.cart}<span class="v">${money(dayRev(today))}</span><span class="l">Vendas hoje</span>${delta(dayRev(today), dayRev(yest))}${spark(last7.map(dayRev))}</div>` : ""}
     <div class="stat">${ICON.cube}<span class="v num">${dayCnt(today)}</span><span class="l">Pedidos hoje</span>${delta(dayCnt(today), dayCnt(yest))}${spark(last7.map(dayCnt))}</div>
     <div class="stat">${ICON.users}<span class="v num">${act}</span><span class="l">Clientes ativos</span>${delta(act, actPrev)}${spark(last7.map(d => active(d, new Date(+d + 864e5))))}</div>
   </section>
   <section class="dash-mid">
-    <div class="card" id="in-sales"></div>
+    ${AD.role !== "user" ? `<div class="card" id="in-sales"></div>` : ""}
     <div class="card"><div class="card-h"><h3>${ICON.bolt}Ações rápidas</h3></div>
       <div class="qa-grid">
         <button class="qa" data-new-sale>${ICON.cart}<b>Nova venda</b><span>Vender no balcão</span><span class="chev">${ICON.chev}</span></button>
@@ -266,6 +303,7 @@ async function vInicio(el) {
   </section>`;
   const drawSales = () => {
     const n = AD.range, days = Array.from({ length: n }, (_, i) => new Date(today - (n - 1 - i) * 864e5));
+    if (!$("#in-sales")) return;
     const vals = days.map(dayRev), tot = sumBy(vals, v => v);
     const prev = sumBy(Array.from({ length: n }, (_, i) => new Date(today - (2 * n - 1 - i) * 864e5)), dayRev);
     const p = pct(tot, prev);
@@ -1260,6 +1298,7 @@ function shrinkImage(file, max) {
     im.onerror = () => res(file); im.src = url; });
 }
 async function vRelatorios(el) {
+  if (AD.role === "user") { el.innerHTML = `<div class="card empty-row" style="padding:60px 20px"><h3>Área do dono</h3><p>Os relatórios e o faturamento ficam só com o dono.</p></div>`; return; }
   AD.rp ||= "30";
   const today = startOfDay(new Date()), tomorrow = new Date(today.getTime() + 864e5);
   let from, to = tomorrow;
