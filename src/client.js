@@ -75,11 +75,12 @@ function renderClient() {
   </header>
   ${CL.stories.length ? `<section class="stories" aria-label="Novidades do dia">${CL.stories.map((st, i) => `
     <button class="story" data-story="${i}"><span class="story-ring ${seen.includes(st.id) ? "seen" : ""}">${st.media_type === "video" ? `<video src="${esc(st.image_url)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img src="${esc(st.image_url)}" alt="">`}</span><span>${esc(st.caption || "Novidade")}</span></button>`).join("")}</section>` : ""}
+  ${s.test_mode ? `<div class="test-banner">${ICON.bolt || ""}Versão de teste — para experimentar antes de ir ao ar.</div>` : ""}
   ${!s.is_open ? `<div class="closed-note">${esc(s.pause_message || "Estamos fechados no momento.")} Você pode olhar o cardápio à vontade.</div>` : ""}
   <section class="bento">
     <div class="b-hero" id="hero"></div>
     <div class="b-side">
-      <div class="b-tile"><div class="tl-h ifood-h">${ICON.bolt}<span>Entrega em parceria com</span><img class="ifood-logo" src="${PHOTOS.ifood}" alt="iFood"></div>${s.delivery_enabled
+      <div class="b-tile"><div class="tl-h">${ICON.bolt}<span>Entrega própria</span></div>${s.delivery_enabled
         ? `<strong>a partir de <em class="num">${money(s.delivery_base_fee)}</em></strong><div class="sub">${ICON.clock}<span>Até ${Number(s.delivery_max_km)} km · ${Number(s.prep_minutes)}–${Number(s.prep_minutes) + 20} min</span></div>`
         : `<strong>Só retirada hoje</strong><div class="sub">${ICON.pin}<span>${esc(s.address || "")}</span></div>`}</div>
       ${kit ? `<button class="b-tile" data-scroll="${kit.category_id}"><div class="tl-h">${ICON.gift}<span>Para festa</span></div><strong>${splitTitle(kit.name).replace(/<\/?em>/g, "")}</strong>

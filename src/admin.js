@@ -1057,6 +1057,7 @@ async function vAjustes(el) {
       loja: `<div class="card-h"><h3>Loja</h3></div><div class="grid2">${f("store_name", "Nome")}${f("whatsapp", "WhatsApp da loja", 'inputmode="tel" placeholder="(00) 00000-0000"')}</div>${f("tagline", "Frase da loja")}
         <div class="grid2">${f("opening_hours", "Horário de funcionamento (texto do app)")}${f("prep_minutes", "Tempo de preparo (min)", 'type="number" min="5"')}</div>
         ${sw("is_open", "Loja aberta para pedidos", "Desligue para pausar o app")}${f("pause_message", "Mensagem quando estiver fechada")}
+        ${sw("test_mode", "Modo teste (mostra “versão teste” no app do cliente)", "Desligue quando for ao ar de verdade")}
         <hr class="hr"><div class="card-h"><h3>Mesas</h3></div>
         <div class="grid2">${f("table_count", "Quantas mesas a loja tem", 'type="number" min="0" max="99"')}<div></div></div>
         <p class="faint" style="font-size:.85rem">Na nova venda você escolhe a mesa. Contas abertas aparecem em Vendas › Aguardando pagamento. Coloque 0 se não atende em mesas.</p>`,
