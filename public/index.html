@@ -1726,7 +1726,7 @@ function renderClient() {
   <section class="bento">
     <div class="b-hero" id="hero"></div>
     <div class="b-side">
-      <div class="b-tile"><div class="tl-h">${ICON.bolt}<span>Entrega própria</span></div>${s.delivery_enabled
+      <div class="b-tile"><div class="tl-h ifood-h">${ICON.bolt}<span>Entrega em parceria com</span><img class="ifood-logo" src="${PHOTOS.ifood}" alt="iFood"></div>${s.delivery_enabled
         ? `<strong>a partir de <em class="num">${money(s.delivery_base_fee)}</em></strong><div class="sub">${ICON.clock}<span>Até ${Number(s.delivery_max_km)} km · ${Number(s.prep_minutes)}–${Number(s.prep_minutes) + 20} min</span></div>`
         : `<strong>Só retirada hoje</strong><div class="sub">${ICON.pin}<span>${esc(s.address || "")}</span></div>`}</div>
       ${kit ? `<button class="b-tile" data-scroll="${kit.category_id}"><div class="tl-h">${ICON.gift}<span>Para festa</span></div><strong>${splitTitle(kit.name).replace(/<\/?em>/g, "")}</strong>
